@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.1.1', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -56,6 +56,7 @@ function shown() {
 function tagHtml(p, list) {
   const t = [], v = seen[p.id], add = (c, x) => t.push(`<em class="tag ${c}">${x}</em>`);
   if (v) add(v.r === 'no' ? 'no' : 'ok', `${VISIT[v.r][0]} ${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}`);
+  if (p.nw && Date.now() - Date.parse(p.nw) < 30 * 864e5) add('new', '🆕 새로 등록');
   if (p.s & 1 && !list) add('ok', '식약처 등록');
   if (p.w) {
     if (p.w.st) add('cart', '🛒 개모차 · 이동장');
