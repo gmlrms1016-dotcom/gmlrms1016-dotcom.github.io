@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.0.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.0.1', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -91,12 +91,13 @@ function draw(keep) {
 /* ───────── 상세 ───────── */
 function url(p) { return SITE + '/petmap/#' + p.id; }
 function find(p) { return p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + (p.d || p.a.split(' ')[1]); }
+const rest = w => (w.m || '').split(/\s*,\s*/).filter(t => t && !/유모차|이동장|켄넬|이동가방|케이지/.test(t)).join(', ');
 function detail(p) {
   const c = CAT[p.c], w = p.w, v = seen[p.id], T = p.t ? `<a href="tel:${esc(p.t)}">${esc(p.t)}</a>` : '';
   const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>${p.q ? '<br><span class="sm">옆 건물 기준이라 핀이 조금 다를 수 있어요</span>' : ''}`], ['전화', T], ['시간', w && esc(w.o)], ['쉬는 날', w && esc(w.d)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
-    cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>🐕 ${esc(w.p)}</p>`, w.m && `<p>🦮 ${esc(w.m)}</p>`, w.st && '<p>🛒 개모차나 이동장이 있으면 들어갈 수 있어요</p>', w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
+    cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>🐕 ${esc(w.p)}</p>`, w.st && '<p>🛒 <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>', rest(w) && `<p>🦮 ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
   } else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${c.e} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
   <section class="box"><h3>네이버 길찾기</h3><div class="row"><button type="button" class="nv" data-nv="car"><span aria-hidden="true">🚗</span>자동차</button><button type="button" class="nv" data-nv="walk"><span aria-hidden="true">🚶</span>걷기</button><button type="button" class="nv" data-nv="public"><span aria-hidden="true">🚌</span>대중교통</button></div><button type="button" class="big w" data-nv="search">네이버에서 사진 · 메뉴 보기</button>${p.t ? `<a class="big" href="tel:${esc(p.t)}">📞 전화로 확인하기</a>` : ''}</section>
@@ -153,12 +154,25 @@ function setSnap(s) {
   const g = $('#grab'); let y0 = 0, o0 = 0, on = false, t0 = 0, mv = 0;
   g.addEventListener('pointerdown', e => { if (WIDE.matches || e.target.closest('button')) return; on = true; y0 = e.clientY; o0 = offY; mv = 0; t0 = e.timeStamp; g.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
   g.addEventListener('pointermove', e => { if (!on) return; mv = e.clientY - y0; const s = snaps(); put(Math.min(s.peek, Math.max(0, o0 + mv))); });
-  const up = e => {
-    if (!on) return; on = false; sheet.classList.remove('drag'); const s = snaps(), v = mv / Math.max(1, e.timeStamp - t0), o = ['full', 'half', 'peek'];
-    if (Math.abs(mv) < 6) return setSnap(snap === 'half' ? 'full' : 'half');
+  const end = (mv, dt) => {
+    sheet.classList.remove('drag'); const s = snaps(), v = mv / Math.max(1, dt), o = ['full', 'half', 'peek'];
     if (Math.abs(v) > .45) return setSnap(o[Math.min(2, Math.max(0, o.indexOf(snap) + (v > 0 ? 1 : -1)))]);
     setSnap(o.reduce((a, b) => Math.abs(s[b] - offY) < Math.abs(s[a] - offY) ? b : a));
   };
+  const up = e => {
+    if (!on) return; on = false; if (Math.abs(mv) < 6) { sheet.classList.remove('drag'); return setSnap(snap === 'half' ? 'full' : 'half'); }
+    end(mv, e.timeStamp - t0);
+  };
+  // 아이폰 지도처럼: 반쯤 열린 목록을 밀어 올리면 판이 먼저 올라가고, 맨 위에서 당기면 내려옴
+  const b = $('#body'); let f = null;
+  b.addEventListener('touchstart', e => { const t = e.touches[0]; f = WIDE.matches || e.touches.length > 1 || e.target.closest('input') ? null : { x: t.clientX, y: t.clientY, o: offY, t: e.timeStamp, k: 0, m: 0 }; }, { passive: true });
+  b.addEventListener('touchmove', e => {
+    if (!f) return; const t = e.touches[0], dy = t.clientY - f.y, dx = t.clientX - f.x;
+    if (!f.k) { if (Math.hypot(dx, dy) < 7) return; if (Math.abs(dx) > Math.abs(dy)) { f = null; return; } f.k = (snap !== 'full' && (dy < 0 || b.scrollTop <= 0)) || (snap === 'full' && dy > 0 && b.scrollTop <= 0) ? 1 : 2; if (f.k === 1) sheet.classList.add('drag'); }
+    if (f.k === 1) { if (e.cancelable) e.preventDefault(); f.m = dy; const s = snaps(); put(Math.min(s.peek, Math.max(0, f.o + dy))); }
+  }, { passive: false });
+  const fin = e => { if (f && f.k === 1) end(f.m, e.timeStamp - f.t); f = null; };
+  b.addEventListener('touchend', fin); b.addEventListener('touchcancel', fin);
   g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
   $('#snapbtn').onclick = () => setSnap(snap === 'full' ? 'half' : snap === 'half' ? 'full' : 'half');
 })();
@@ -228,12 +242,12 @@ function locate(quiet) {
 }
 
 /* ───────── 안내 창 ───────── */
-function dlg(h) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); }
+function dlg(h) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); $('#dlgbody').focus({ preventScroll: true }); d.scrollTop = 0; }
 const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>아래(또는 위)의 <b>공유</b> 버튼을 눌러요. 안 보이면 <b>⋯</b> 안에 있어요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. 지금은 <b>서울 · 경기</b>만 있어요.</p><p>먹는 곳 <b>${n(p => p.c !== 'o')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
 <h3>자료</h3><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>위치 · 업종: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>지도: 카카오맵</li></ul>
-<h3>내 정보</h3><p>내 위치와 저장 · 방문 기록은 이 앱 서버로 보내지 않아요. 기록은 이 폰에만 있어서, 앱을 지우면 같이 지워져요.</p>${APP ? '' : HOW().replace('h2', 'h3').replace('/h2', '/h3')}<p class="sm">버전 ${VER}</p>`; };
+<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 기록은 이 폰에만 있어서, 앱을 지우면 같이 지워져요.</p>${APP ? '' : HOW().replace('h2', 'h3').replace('/h2', '/h3')}<p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
 
