@@ -126,10 +126,8 @@ dialog h2{margin:0 0 10px;font-size:20px}dialog h3{margin:16px 0 4px;font-size:1
   #sheet{left:0;right:auto;width:400px;top:calc(var(--st) + 122px);height:auto;border-radius:0;box-shadow:1px 0 0 var(--line);transform:none}
   #grab{cursor:default}#grab>i,#snapbtn{display:none}
   #body{padding-bottom:28px}
-  #chips{flex-wrap:wrap;overflow:visible}
   #locate{bottom:24px}
 }
-@media (min-width:860px){#sheet{top:calc(var(--st) + 164px)}}
 @media (prefers-color-scheme:dark){
   dialog{border:1px solid var(--line)}dialog::backdrop{background:rgba(0,0,0,.6)}
   .ph img,.em img{filter:brightness(.92)}
