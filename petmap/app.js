@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.1.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.1.2', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -258,7 +258,7 @@ $('#info').onclick = () => dlg(INFO());
 
 /* ───────── 누르기 ───────── */
 function setQ(s) { q = s.trim(); if ($('#q').value.trim() !== q) $('#q').value = s; $('#clear').hidden = !s; only = null; more = 40; if (cur) closeP(); pins(); draw(); }
-function chips() { $('#chips').innerHTML = CHIPS.map(([k, n]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${n}</button>`).join(''); }
+function chips() { $('#chips').innerHTML = CHIPS.map(([k, n]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${n}</button>`).join(''); const on = $('#chips [aria-pressed=true]'), c = $('#chips'); if (on && !WIDE.matches) c.scrollTo({ left: on.offsetLeft - (c.offsetWidth - on.offsetWidth) / 2, behavior: map ? 'smooth' : 'auto' }); }
 $('#chips').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; LS.set('cat', cat); only = null; more = 40; if (cur) closeP(); chips(); pins(); draw(); if (snap === 'peek') setSnap('half'); if (cat === 'fav' && !q) { const a = hits(); if (a.length) fit(a); } };
 let qt; $('#q').oninput = e => { clearTimeout(qt); const s = e.target.value; $('#clear').hidden = !s; qt = setTimeout(() => setQ(s), 220); };
 $('#q').onfocus = () => { if (!WIDE.matches) setSnap('full'); };
