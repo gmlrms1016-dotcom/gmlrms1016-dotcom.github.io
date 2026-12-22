@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.2.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -118,10 +118,10 @@ function draw(keep) {
       : q ? '<div class="msg"><b>이 이름으로는 못 찾았어요</b>역이나 동네 이름이면 위의 ‘근처로 옮기기’를 눌러 보세요.</div>'
       : '<div class="msg"><b>이 화면에는 없어요</b>지도를 조금 넓혀 보세요.<button type="button" class="big" data-act="near">가장 가까운 곳 보기</button></div>';
   } else {
-    h += a.slice(0, more).map(x => row(...x)).join('');
+    h += a.slice(0, more).map((x, i) => row(...x) + (i === 5 || i > 5 && (i - 5) % 20 === 0 ? ad('list', 320, 100) : '')).join('');
     if (a.length > more) h += `<button type="button" class="big w" data-act="more">더 보기 (${(a.length - more).toLocaleString()}곳 남음)</button>`;
   }
-  if (h !== last) { const y = $('#body').scrollTop; L.innerHTML = last = h; if (!cur) $('#body').scrollTop = keep ? y : 0; }
+  if (h !== last) { const y = $('#body').scrollTop; L.innerHTML = last = h; if (!cur) $('#body').scrollTop = keep ? y : 0; ads(); }
 }
 
 /* ───────── 상세 ───────── */
@@ -143,7 +143,7 @@ function detail(p) {
   } else if (CARE[p.c]) cond = `<p>${CARE[p.c](p)}</p>`;
   else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${ic(emo(p))} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
-  <section class="box"><h3>네이버 길찾기</h3>${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
+  <section class="box"><h3>길찾기</h3>${p.q ? '' : `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}">${ic(m[1])}${m[2]}</button>`).join('')}</div><p class="sm" style="margin:12px 0 7px">네이버 지도 앱으로 안내받기</p>`}${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
   <section class="box"><h3>후기 · 별점 · 사진${EAT.includes(p.c) ? ' · 메뉴' : ''}</h3><a class="big" style="margin-top:0" href="${esc(kurl(p))}" target="_blank" rel="noopener">${ic('star')} 카카오맵에서 후기 · 별점 보기</a><button type="button" class="big w" data-nv="search">${ic('camera')} 네이버에서 사진${EAT.includes(p.c) ? ' · 메뉴' : ''} 보기</button></section>
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
   <section class="box"><h3>${CARE[p.c] ? '가기 전에' : '강아지 동반 조건'}</h3>${cond}${w && w.src === 'k' ? `<p class="sm" style="margin-top:8px">${w.day.slice(0, 4)}년 ${+w.day.slice(4, 6)}월에 조사한 자료예요. 예약할 때 강아지랑 간다고 꼭 말해 주세요.</p>` : ''}</section>
@@ -151,9 +151,11 @@ function detail(p) {
   ${CARE[p.c] ? '' : `<section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}">${ic(x[0])}${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p><label class="big w" style="margin-top:10px;cursor:pointer">${ic('camera')} ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>`}
   <section class="box"><dl>${dl.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl></section>
   ${K && K.pk && K.pk.length ? `<section class="box"><h3>${ic('park')} 근처 주차장</h3><ul class="pk">${K.pk.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${esc(x.n)}</b><span>${km(x.d)}</span></a></li>`).join('')}</ul><p class="sm" style="margin-top:8px">가게에서 직선으로 잰 거리예요. 요금 · 시간은 눌러서 카카오맵에서 확인해 주세요.</p></section>` : ''}
+  ${ad('detail', 300, 250)}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
   <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
   <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k || K.pk && K.pk.length) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+  ads();
 }
 /* ───────── 카카오맵 정보 — 가게를 열 때마다 받아서 화면에만 보여 줌 (파일 · 저장소에 남기지 않고, 네이버 링크에도 쓰지 않음) ───────── */
 const KK = new Map();
@@ -168,7 +170,7 @@ function alike(a, b) { // 이름이 얼마나 같은지 0 ~ 1 (두 글자씩 겹
 function kakaoInfo(p) {
   if (!map || !kakao.maps.services || KK.has(p.id)) return;
   const k = kakao.maps, S = k.services, ps = new S.Places(), o = { t: '', k: '', u: '', pk: [] }, at = new k.LatLng(p.y, p.x), R = road(p.a);
-  const show = () => { if (cur !== p) return; const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; };
+  const show = () => { if (cur !== p || rt) return; const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; };
   const park = where => ps.categorySearch('PK6', (r, ok) => { if (ok === S.Status.OK) { o.pk = r.filter(x => !/전기차|충전/.test(x.category_name + x.place_name)).slice(0, 3).map(x => ({ n: x.place_name, d: +x.distance, u: safe(x.place_url) })).filter(x => x.u); if (o.pk.length) show(); } }, { location: where, radius: 500, sort: S.SortBy.DISTANCE });
   const safe = u => /^https?:\/\/place\.map\.kakao\.com\/\d+$/.test(u) ? u.replace(/^http:/, 'https:') : '';
   KK.set(p.id, o);
@@ -180,6 +182,12 @@ function kakaoInfo(p) {
     if (!p.q) park(at); else if (b) park(new k.LatLng(+b.x.y, +b.x.x));
   }, { location: at, radius: p.q ? 3000 : 400 });
   find(0);
+}
+/* ───────── 광고 자리 — config.js 의 AD 에 광고 단위 번호를 넣으면 켜짐 (비어 있으면 자리도 안 보임 · 주소 뒤에 ?ad=1 이면 자리만 미리 보기) ───────── */
+const AD = window.AD || {}, ADV = /[?&]ad=1/.test(location.search);
+const ad = (k, w, h) => ADV ? `<div class="ad" style="height:${h}px;max-width:${w}px">광고 자리 ${w} × ${h}</div>` : AD[k] ? `<div class="ad" style="min-height:${h}px"><ins class="kakao_ad_area" style="display:none" data-ad-unit="${esc(AD[k])}" data-ad-width="${w}" data-ad-height="${h}"></ins></div>` : '';
+function ads() { // 광고 자리가 새로 생기면 애드핏을 한 번 부름
+  const n = [...document.querySelectorAll('.kakao_ad_area:not([data-on])')]; if (!n.length) return; n.forEach(e => { e.dataset.on = 1; }); const s = document.createElement('script'); s.async = true; s.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'; document.body.append(s);
 }
 let LATE = [];
 function late() { if (!map || !kakao.maps.services) return; const S = kakao.maps.services, G = new S.Geocoder(); let n = LATE.length; LATE.forEach(p => G.addressSearch(full(p), (r, ok) => { if (ok === S.Status.OK && r.length) { p.y = +r[0].y; p.x = +r[0].x; P.push(p); } if (!--n) { pins(); if (!cur) draw(true); } })); }
@@ -193,16 +201,17 @@ function need(c) {
 }
 let deep = null;                                        // 나들이의 자세한 글(detail.json) — 지도가 뜬 뒤에 한 번만 받음
 function more2() { return deep || (deep = fetch('detail.json').then(r => r.json()).then(j => { for (const id in j) { const p = ID.get(id); if (p) p.w = Object.assign(p.w || {}, j[id], { full: 1 }); } }).catch(() => { deep = null; })); }
+const listBack = () => { $('#title').innerHTML = `<button type="button" id="back" class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}목록으로</button>`; };
 function openP(id, from) {
   const p = ID.get(id); if (!p) return;
-  const was = cur; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0; kakaoInfo(p);
-  $('#title').innerHTML = '<button type="button" id="back" class="lk" style="margin:0;font-size:16px;min-height:44px">' + ic('back') + '목록으로</button>';
+  const was = cur; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full && !rt) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0; kakaoInfo(p);
+  clearRoute(); listBack();
   if (from !== 'pop') history[was ? 'replaceState' : 'pushState']({ id }, '', '#' + id);
   if (!WIDE.matches && snap !== 'half') setSnap('half');
   mark(p, true);
 }
 function closeP(from) {
-  if (!cur) return; cur = null; $('#detail').hidden = true; $('#detail').innerHTML = ''; $('#list').hidden = false; mark(null);
+  if (!cur) return; clearRoute(); cur = null; $('#detail').hidden = true; $('#detail').innerHTML = ''; $('#list').hidden = false; mark(null);
   if (from !== 'pop') { if (history.state && history.state.id) history.back(); else history.replaceState(null, '', location.pathname); }
   last = ''; draw(true);
 }
@@ -224,6 +233,45 @@ function naver(p, how) {
   location.href = ios;
 }
 function ask(web) { dlg(`<h2>네이버 지도가 안 열렸나요?</h2><p>폰에 네이버 지도 앱이 없으면 길찾기가 안 열려요.</p><a class="big" href="https://apps.apple.com/kr/app/id311867728" target="_blank" rel="noopener">네이버 지도 앱 받기</a><a class="big w" href="${esc(web)}" target="_blank" rel="noopener">웹에서 보기</a>`); }
+
+/* ───────── 앱 안에서 길찾기 — 걷기 · 자전거 · 자동차는 OpenStreetMap 길찾기 서버(config.js 의 ROUTE), 대중교통은 카카오맵 ───────── */
+const MODES = [['foot', 'walk', '걷기'], ['bike', 'bike', '자전거'], ['car', 'taxi', '자동차 · 택시'], ['bus', 'bus', '대중교통']];
+const LINE = { foot: '#1F66D8', bike: '#0E7C4A', car: '#D4502E' };
+let line = [], rt = null, rtAt = 0;
+function clearRoute() { line.forEach(l => l.setMap(null)); line = []; rt = null; }
+const mins = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + '분' : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + m % 60 + '분' : ''}`; };
+const taxi = m => Math.ceil((4800 + Math.max(0, m - 1600) / 131 * 100) / 100) * 100;   // 서울 중형택시 낮 요금: 1.6km 4,800원 + 131m 마다 100원
+function turn(s) { // 갈림길 → [아이콘, 말]
+  const m = s.maneuver, d = m.modifier || '', t = m.type; if (t === 'arrive') return ['flag', '도착']; if (t === 'depart') return ['straight', '출발'];
+  if (/roundabout|rotary/.test(t)) return ['uturn', `회전교차로${m.exit ? ` ${m.exit}번째 길로` : ''}`]; if (d === 'uturn') return ['uturn', '유턴'];
+  if (/left/.test(d)) return ['left', /slight/.test(d) ? '왼쪽 길로' : '왼쪽으로 꺾기']; if (/right/.test(d)) return ['right', /slight/.test(d) ? '오른쪽 길로' : '오른쪽으로 꺾기']; return ['straight', '그대로 직진'];
+}
+function routeHtml(p, k, r) {
+  const tab = `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}" aria-pressed="${m[0] === k}">${ic(m[1])}${m[2]}</button>`).join('')}</div>`; let b;
+  if (k === 'bus') b = `<section class="box"><h3>버스 · 지하철</h3><p>지금 시간에 맞는 버스 · 지하철은 카카오맵 길찾기에서 보여 줘요. 출발지와 도착지를 넣어 둘게요.</p><a class="big" href="https://map.kakao.com/link/by/traffic/${encodeURIComponent('내 위치')},${me.y},${me.x}/${encodeURIComponent(p.n.replace(/[,/]/g, ' '))},${p.y},${p.x}" target="_blank" rel="noopener">${ic('bus')} 대중교통 길 보기</a></section>`;
+  else if (!r) b = '<div class="msg"><b>길을 찾는 중이에요…</b></div>';
+  else if (r === 'x') b = '<div class="msg"><b>길을 못 찾았어요</b>걸어서 가기에 너무 멀거나 잠깐 연결이 안 되는 걸 수 있어요.<button type="button" class="big w" data-nv="' + (k === 'car' ? 'car' : 'walk') + '">네이버 지도로 찾기</button></div>';
+  else {
+    const at = new Date(Date.now() + r.duration * 1000), S = []; for (const s of r.legs[0].steps) { const t = turn(s), z = S[S.length - 1]; if (z && t[1] === '그대로 직진') { z.d += s.distance; continue; } S.push({ i: t[0], t: t[1], n: s.name, d: s.distance }); }
+    b = `<section class="box sum"><p class="t"><b>${mins(r.duration)}</b> <span>${km(r.distance)}</span></p><p class="sm">${at.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 도착${k === 'car' ? ' · 막히지 않을 때' : ''}</p>${k === 'car' ? `<p class="taxi">${ic('taxi')} 택시 약 <b>${taxi(r.distance).toLocaleString()}원</b></p><p class="sm">서울 낮 요금으로 계산했어요. 막히거나 밤이면 더 나오고, 지역마다 달라요.</p>` : ''}</section>${ad('route', 320, 50)}
+    <section class="box"><ol class="st">${S.map(s => `<li>${ic(s.i)}<span>${s.t}${s.n ? ` <b>${esc(s.n)}</b>` : ''}</span>${s.d > 9 ? `<em>${km(s.d)}</em>` : ''}</li>`).join('')}</ol></section>
+    <button type="button" class="big w" data-nv="${k === 'car' ? 'car' : k === 'bike' ? 'bicycle' : 'walk'}">네이버 지도로 안내받기</button>`;
+  }
+  return `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${esc(area(p))}</p><div style="margin-top:12px">${tab}</div>${b}<p class="sm" style="margin:14px 4px 0">길 자료 © <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">길이 틀렸어요</a><br>길을 찾을 때 출발지와 도착지 좌표를 길찾기 서버로 보내요. 실제 도로 표지를 먼저 봐 주세요.</p></div>`;
+}
+async function route(k) {
+  const p = cur; if (!p) return; if (!me) { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
+  clearRoute(); rt = k; const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
+  $('#title').innerHTML = `<button type="button" id="back" data-rtx class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}가게 정보</button>`; show(null); if (k === 'bus') return;
+  const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p) return;   // 서버 규칙: 1초에 한 번
+  try {
+    const f = n => n.toFixed(5), j = await (await fetch(`${window.ROUTE || 'https://routing.openstreetmap.de'}/routed-${k}/route/v1/driving/${f(me.x)},${f(me.y)};${f(p.x)},${f(p.y)}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(15000) })).json();
+    if (rt !== k || cur !== p) return; if (j.code !== 'Ok') throw 0; const r = j.routes[0]; if (map) {
+      const K = kakao.maps, path = r.geometry.coordinates.map(c => new K.LatLng(c[1], c[0])), mk = (w, c, z) => { const l = new K.Polyline({ path, strokeWeight: w, strokeColor: c, strokeOpacity: 1, zIndex: z }); l.setMap(map); return l; };
+      line = [mk(10, '#fff', 1), mk(6, LINE[k], 2)]; if (!WIDE.matches && snap !== 'half') setSnap('half'); const b = new K.LatLngBounds(); path.forEach(x => b.extend(x)); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40);
+    } show(r);
+  } catch { if (rt === k && cur === p) show('x'); }
+}
 
 /* ───────── 아래 판 ───────── */
 const sheet = $('#sheet'), root = document.documentElement; let snap = 'half', offY = 0;
@@ -317,17 +365,24 @@ function place() {
 }
 
 /* ───────── 내 위치 ───────── */
-function locate(quiet) {
-  if (!navigator.geolocation) return quiet || toast('이 기기에서는 위치를 쓸 수 없어요');
+function askPlay() { // 플레이 스토어 앱: 권한 창을 앱이 직접 띄움 (petmap://locate) → 창이 닫히면 이어서
+  return new Promise(ok => { let t = 0; const go = () => { clearTimeout(t); removeEventListener('focus', go); setTimeout(ok, 250); }; addEventListener('blur', () => addEventListener('focus', go), { once: true }); t = setTimeout(go, 60000); setTimeout(() => { if (document.hasFocus()) go(); }, 2500); location.href = 'intent://locate#Intent;scheme=petmap;package=io.github.gmlrms1016.petmap;end'; });
+}
+async function locate(quiet) {
+  if (PLAY && !quiet && !LS.get('geo', 0)) await askPlay();
+  return new Promise(done => locate1(quiet, done));
+}
+function locate1(quiet, done) {
+  if (!navigator.geolocation) { if (!quiet) toast('이 기기에서는 위치를 쓸 수 없어요'); return done(); }
   const b = $('#locate'); b.classList.add('wait');
   navigator.geolocation.getCurrentPosition(r => {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
-    if (P.length && Math.min(...P.map(p => dist(at0, p))) > 60000) return quiet || toast('지금 있는 곳 근처에는 아직 없어요');
+    LS.set('geo', 1); if (P.length && P.every(p => dist(at0, p) > 60000)) { if (!quiet) toast('지금 있는 곳 근처에는 아직 없어요'); return done(); }
     b.classList.add('on'); me = at0; only = null; LS.set('nogeo', 0);
     if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 3, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
-    if (cur) detail(cur); else draw();
+    if (cur && !rt) detail(cur); else if (!cur) draw(); done();
   }, e => {
-    b.classList.remove('wait'); if (quiet) return;
+    b.classList.remove('wait'); done(); if (e.code === 1) LS.set('geo', 0); if (quiet) return;
     if (e.code === 1) { LS.set('nogeo', 1); last = ''; if (!cur) draw(true); }
     if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : PLAY ? '<p>폰 <b>설정 → 애플리케이션 → 애견동반 → 권한 → 위치</b>에서 <b>앱 사용 중에만 허용</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
@@ -365,6 +420,7 @@ $('#body').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) return openP(d.go);
   if (d.fav) { if (fav[d.fav]) delete fav[d.fav]; else fav[d.fav] = 1; LS.set('fav', fav); const on = !!fav[d.fav]; b.setAttribute('aria-pressed', on); b.innerHTML = ic(on ? 'starf' : 'star') + (b.classList.contains('star') ? '' : on ? ' 저장됨' : ' 저장'); last = ''; if (cat === 'fav') { pins(); if (!cur) draw(true); } return toast(on ? '저장했어요' : '저장을 지웠어요'); }
+  if (d.rt) return route(d.rt);
   if (d.nv) return naver(cur, d.nv);
   if (d.vi) { const o = seen[cur.id]; if (o && o.r === d.vi) delete seen[cur.id]; else seen[cur.id] = { r: d.vi, t: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), m: o ? o.m : '' }; LS.set('seen', seen); const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; last = ''; return; }
   switch (d.act) {
@@ -383,7 +439,7 @@ $('#body').onclick = async e => {
 };
 $('#body').addEventListener('change', e => {
   if (e.target.id === 'pic' && cur && e.target.files[0]) return putPhoto(cur.id, e.target.files[0]); if (e.target.id === 'memo' && cur && seen[cur.id]) { seen[cur.id].m = e.target.value.trim(); LS.set('seen', seen); toast('메모를 저장했어요'); } });
-$('#title').onclick = e => { if (e.target.closest('#back')) closeP(); };
+$('#title').onclick = e => { const b = e.target.closest('#back'); if (!b) return; if ('rtx' in b.dataset) { const p = cur; clearRoute(); detail(p); listBack(); mark(p, true); } else closeP(); };
 $('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); else e.target.remove(); } }, true);
 
 /* 켜 둔 앱으로 돌아왔을 때 새 버전이 있으면 새로 엶 (가게를 보고 있을 때는 그대로) */
