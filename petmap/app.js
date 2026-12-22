@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.0.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.0.2', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -52,21 +52,20 @@ function shown() {
 }
 
 /* ───────── 목록 ───────── */
-function tags(p) {
-  const t = [], v = seen[p.id];
-  if (v) t.push(`<i class="tag ${v.r === 'no' ? 'no' : 'ok'}">${VISIT[v.r][0]} ${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}</i>`);
-  if (p.s & 1) t.push('<i class="tag ok">식약처 등록</i>');
+function tagHtml(p, list) {
+  const t = [], v = seen[p.id], add = (c, x) => t.push(`<em class="tag ${c}">${x}</em>`);
+  if (v) add(v.r === 'no' ? 'no' : 'ok', `${VISIT[v.r][0]} ${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}`);
+  if (p.s & 1 && !list) add('ok', '식약처 등록');
   if (p.w) {
-    if (p.w.st) t.push('<i class="tag cart">🛒 개모차 · 이동장</i>');
-    if (p.w.p && !/^전 견종/.test(p.w.p)) t.push(`<i class="tag">${esc(p.w.p.replace(/\s*동반\s*가능/, '').slice(0, 18))}</i>`);
-    if (p.w.z && /일부/.test(p.w.z)) t.push('<i class="tag">일부 구역</i>');
+    if (p.w.st) add('cart', '🛒 개모차 · 이동장');
+    if (p.w.p && !/^전 견종/.test(p.w.p)) add('', esc(p.w.p.replace(/\s*동반\s*가능/, '').slice(0, 18)));
+    if (p.w.z && /일부/.test(p.w.z)) add('', '일부 구역');
   }
-  return t.length ? `<div class="tags">${t.join('').replace(/<i /g, '<span style="display:inline-block;margin:0;color:inherit" ').replace(/<\/i>/g, '</span>')}</div>` : '';
+  return t.length ? `<span class="tags">${t.join('')}</span>` : '';
 }
-const tagHtml = p => tags(p).replace(/<span style="[^"]*" class="tag/g, '<em style="font-style:normal" class="tag').replace(/<\/span>/g, '</em>');
 function row(d, p) {
   const c = CAT[p.c];
-  return `<div class="it"><button type="button" class="o" data-go="${p.id}"><span class="em ${p.c}" aria-hidden="true">${c.e}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? km(d) + ' · ' : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
+  return `<div class="it"><button type="button" class="o" data-go="${p.id}"><span class="em ${p.c}" aria-hidden="true">${c.e}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
 }
 let last = '';
 function draw(keep) {
