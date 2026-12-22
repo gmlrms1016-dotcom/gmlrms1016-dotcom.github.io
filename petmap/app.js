@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.0.4', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -48,7 +48,8 @@ function shown() {
   let a = hits();
   if (map && !q && !only && cat !== 'fav') { const b = seenBox(); a = a.filter(p => p.y > b.s && p.y < b.n && p.x > b.w && p.x < b.e); }
   const o = me && a.length && dist(me, center()) < 60000 ? me : center();
-  return a.map(p => [dist(o, p), p]).sort((m, n) => m[0] - n[0]);
+  const k = words()[0], rank = p => { if (!k) return 0; const n = norm(p.n); return n === k ? 0 : n.startsWith(k) ? 1 : n.includes(k) ? 2 : 3; };
+  return a.map(p => [dist(o, p), p, rank(p)]).sort((m, n) => m[2] - n[2] || m[0] - n[0]);
 }
 
 /* ───────── 목록 ───────── */
@@ -58,14 +59,14 @@ function tagHtml(p, list) {
   if (p.s & 1 && !list) add('ok', '식약처 등록');
   if (p.w) {
     if (p.w.st) add('cart', '🛒 개모차 · 이동장');
-    if (p.w.p && !/^전 견종/.test(p.w.p)) add('', esc(p.w.p.replace(/\s*동반\s*가능/, '').slice(0, 18)));
+    if (p.w.sz) add('', esc(p.w.sz));
     if (p.w.z && /일부/.test(p.w.z)) add('', '일부 구역');
   }
   return t.length ? `<span class="tags">${t.join('')}</span>` : '';
 }
 function row(d, p) {
   const c = CAT[p.c];
-  return `<div class="it"><button type="button" class="o" data-go="${p.id}"><span class="em ${p.c}" aria-hidden="true">${c.e}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
+  return `<div class="it"><button type="button" class="go" data-go="${p.id}"><span class="em ${p.c}${p.w && p.w.gt ? ' pic' : ''}" aria-hidden="true">${c.e}${p.w && p.w.gt ? `<img src="${esc(p.w.gt)}" alt="" loading="lazy">` : ''}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
 }
 let last = '';
 function draw(keep) {
@@ -74,6 +75,7 @@ function draw(keep) {
   const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length && me ? ' · 가까운 순' : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
   if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip"><span>📲 홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">✕</button></div>';
+  if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">📍 내 주변에서 찾기</button>';
   if (q && map) h += `<button type="button" class="move" data-act="place">📍 <span>지도를 ‘${esc(q)}’ 근처로 옮기기</span></button>`;
   if (only) h += '<button type="button" class="move" data-act="all">‹ 전체 목록으로</button>';
   if (!a.length) {
@@ -233,11 +235,12 @@ function locate(quiet) {
   navigator.geolocation.getCurrentPosition(r => {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
     if (P.length && Math.min(...P.map(p => dist(at0, p))) > 60000) return quiet || toast('지금 있는 곳 근처에는 아직 없어요. 서울 · 경기만 있어요');
-    b.classList.add('on'); me = at0; only = null;
+    b.classList.add('on'); me = at0; only = null; LS.set('nogeo', 0);
     if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 3, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
     if (cur) detail(cur); else draw();
   }, e => {
     b.classList.remove('wait'); if (quiet) return;
+    if (e.code === 1) { LS.set('nogeo', 1); last = ''; if (!cur) draw(true); }
     if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }
@@ -272,6 +275,7 @@ $('#body').onclick = async e => {
     case 'how': return dlg(HOW());
     case 'tipx': LS.set('tip', 1); last = ''; return draw(true);
     case 'place': return place();
+    case 'locate': return locate(false);
     case 'all': only = null; return draw();
     case 'near': { const c = me || center(), a = hits().map(p => [dist(c, p), p]).sort((m, n) => m[0] - n[0]); if (a.length) { fit(a.slice(0, 1).map(x => x[1])); openP(a[0][1].id); } return; }
     case 'copy': try { await navigator.clipboard.writeText(cur.a + (cur.l ? ' ' + cur.l : '')); toast('주소를 복사했어요'); } catch { toast(cur.a); } return;
@@ -280,7 +284,7 @@ $('#body').onclick = async e => {
 };
 $('#body').addEventListener('change', e => { if (e.target.id === 'memo' && cur && seen[cur.id]) { seen[cur.id].m = e.target.value.trim(); LS.set('seen', seen); toast('메모를 저장했어요'); } });
 $('#title').onclick = e => { if (e.target.closest('#back')) closeP(); };
-$('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); } }, true);
+$('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); else e.target.remove(); } }, true);
 
 /* 켜 둔 앱으로 돌아왔을 때 새 버전이 있으면 새로 엶 (가게를 보고 있을 때는 그대로) */
 let hid = 0;
