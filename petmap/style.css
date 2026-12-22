@@ -44,7 +44,9 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .em{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:23px;background:var(--yel2)}
 .em.o{background:#E3F2E3}.em.f{background:#FFE6DC}.em.b{background:#FFEFD0}.em.p{background:#ECE8FA}
 .em{position:relative;overflow:hidden}.em img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.em.pic{width:68px;height:68px}
+.em.pic{width:68px;height:68px}.em{overflow:visible}.em img{border-radius:14px}
+.em.lg{width:52px;height:52px}.em u{text-decoration:none;font-size:17px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.em i{position:absolute;right:-5px;bottom:-5px;width:23px;height:23px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-size:13px;line-height:1;box-shadow:0 1px 4px rgba(70,50,20,.3)}
 .big.near{margin:0 0 8px;min-height:52px}
 .tx{flex:1;min-width:0}
 .tx b{display:block;font-size:16px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

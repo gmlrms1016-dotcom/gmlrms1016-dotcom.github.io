@@ -2,7 +2,7 @@
   "id": "/petmap/",
   "name": "애견동반 — 강아지랑 갈 수 있는 곳",
   "short_name": "애견동반",
-  "description": "서울 · 경기에서 강아지랑 같이 들어갈 수 있는 카페 · 식당 지도",
+  "description": "전국에서 강아지랑 같이 들어갈 수 있는 카페 · 식당 지도",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
