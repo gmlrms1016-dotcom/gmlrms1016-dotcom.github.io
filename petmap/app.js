@@ -1,25 +1,26 @@
 'use strict';
 (() => {
-const VER = '2.0.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
-  c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
-  p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
+  c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
+  h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
+  r: { n: '동물약국', i: 'pill', col: '#0E7C86' }, s: { n: '용품샵', i: 'petshop', col: '#A83F86' }, g: { n: '미용', i: 'scissors', col: '#7A5AC8' }, d: { n: '호텔 · 유치원', i: 'kennel', col: '#5B7A1E' }, z: { n: '장례', i: 'heart', col: '#5F6672' }
 };
-const CHIPS = [['food', '🍴 먹는 곳'], ['c', '☕ 카페'], ['f', '🍽️ 식당'], ['b', '🥐 빵집'], ['p', '🍺 술집'], ['o', '🌳 나들이'], ['fav', '⭐ 저장']];
-const VISIT = { ok: ['👍', '그냥 들어감', '내가 확인 · 들어감'], cart: ['🛒', '개모차로 들어감', '내가 확인 · 개모차'], no: ['🙅', '안 된다고 함', '내가 확인 · 안 됨'] };
+const EAT = 'cfbp', FAR = 'vrsgdz';                    // 먹는 곳 · 고를 때만 따로 받는 종류 (cat/<글자>.json)
+/* 종류 고르는 판 — 'o:말' = 나들이 가운데 그 종류만 */
+const CATS = [
+  ['먹기', [['food', 'food', '먹는 곳 전체'], ['c', 'cafe', '카페'], ['f', 'dish', '식당'], ['b', 'bread', '빵집'], ['p', 'beer', '술집'], ['dog', 'dog', '애견카페']]],
+  ['놀기 · 자기', [['o', 'tree', '나들이 전체'], ['h', 'hotel', '숙소'], ['o:놀이터', 'paw', '놀이터'], ['o:공원', 'sign', '공원 · 산책'], ['o:바다|항구', 'sea', '바다'], ['o:^산$|계곡|폭포|휴양림|출렁', 'mountain', '산 · 계곡'], ['o:호수|습지', 'lake', '호수 · 강'], ['o:박물관|미술관|전시|복합', 'museum', '박물관 · 미술관'], ['o:역사|사찰|성지|마을', 'hanok', '한옥 · 마을'], ['o:쇼핑|기념품|서점', 'bag', '쇼핑몰 · 시장'], ['o:테마|체험|레포츠|명소|캠핑', 'ferris', '체험 · 명소']]],
+  ['강아지 돌보기', [['v', 'vet', '동물병원'], ['r', 'pill', '동물약국'], ['s', 'petshop', '용품샵'], ['g', 'scissors', '미용'], ['d', 'kennel', '호텔 · 유치원'], ['z', 'heart', '장례']]]
+];
+const CHIPS = ['food', 'c', 'f', 'b', 'dog', 'h', 'o', 's', 'v', 'g', 'd', 'r', 'p', 'z'], CAT1 = Object.fromEntries(CATS.flatMap(g => g[1]).concat([['fav', 'star', '저장']]).map(c => [c[0], c]));
+const VISIT = { ok: ['thumb', '그냥 들어감', '내가 확인 · 들어감'], cart: ['stroller', '개모차로 들어감', '내가 확인 · 개모차'], no: ['no', '안 된다고 함', '내가 확인 · 안 됨'] };
 const $ = s => document.querySelector(s);
-/* 가게마다 다르게 — 종류 아이콘 + 이름 두 글자 로고 + 내가 넣은 사진 */
-const KIND = [[/애견|댕댕|멍|도그|dog|펫|pet|개카페|강아지|퍼피|puppy/i, '🐶', 'food'], ['피자', '🍕'], ['치킨', '🍗'], ['돼지고기', '🥓'], ['소고기', '🥩'], ['정육', '🥩'], ['족발', '🍖'], ['곱창', '🍲'], ['초밥', '🍣'], ['횟집', '🐟'], ['해산물', '🦐'], ['냉면', '🍜'], ['국수', '🍜'], ['베트남', '🍜'], ['마라탕', '🌶️'], ['중국', '🥟'], ['중식', '🥟'], ['파스타', '🍝'], ['양식', '🍝'], ['패밀리', '🍝'], ['버거', '🍔'], ['분식', '🍢'], ['돈가스', '🍛'], ['일식', '🍱'], ['국·탕', '🍲'], ['닭', '🍗'], ['한식', '🍚'], ['토스트', '🥪'], ['간이', '🥪'], ['세계', '🌮'], ['동남아', '🍛'], ['아이스크림', '🍧'], ['맥주', '🍺'], ['요리주점', '🍶'], ['술집', '🍻'], ['주점', '🍻'],
-  ['놀이터', '🐕'], ['글램핑', '⛺'], ['숙소', '🏡'], ['펜션', '🏡'], ['바다', '🌊'], ['항구', '⚓'], ['계곡', '💧'], ['폭포', '💦'], ['호수', '🏞️'], ['습지', '🦆'], ['산책길', '🥾'], ['휴양림', '🌲'], ['산', '⛰️'], ['출렁다리', '🌉'], ['사찰', '🛕'], ['성지', '⛪'], ['역사', '🏯'], ['마을', '🏘️'], ['테마파크', '🎡'], ['전시', '🖼️'], ['복합', '🏬'], ['레포츠', '🚣'], ['체험', '🧺'], ['명소', '📸']];
-const emo = p => { if (p.e) return p.e; const h = KIND.find(([k, , f]) => typeof k === 'string' ? p.k.includes(k) : f && p.c !== 'o' && k.test(p.n)); return p.e = h ? h[1] : CAT[p.c].e; };
-const TONE = [['#FFE3D6', '#9A3D17'], ['#FFEFC4', '#7A5200'], ['#E3F3DA', '#336B22'], ['#D9F1EC', '#11645A'], ['#DCECFB', '#1D5287'], ['#E6E3FB', '#4A3C9B'], ['#F9DFEC', '#97305F'], ['#F0E4D8', '#6B4524'], ['#E4EAEF', '#3B4F60'], ['#FBE0E0', '#96302F']];
-const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return TONE[h % TONE.length]; };
-function mono(p) {                                    // 카페로아1 → 로아 · hebe coffee(헤베 커피) → he
-  const n = p.n.replace(/\([^)]*\)/g, ' ').trim() || p.n, town = p.a.split(' ').map(t => t.replace(/\d.*$/, '').replace(/(로|길|시|군|구|읍|면)$/, '')).concat((p.d || '').replace(/\d*(동|가|읍|면|리)$/, '')).filter(t => t.length > 1);
-  let s = n; for (let i = 0; i < 3; i++) { const t = s.replace(/^(애견동반|애견|카페|까페|커피|cafe|coffee|the)[\s&]*/i, '').trim(), w = town.find(x => t.startsWith(x)), u = w ? t.slice(w.length).trim() : t; if (u === s || !/[가-힣A-Za-z]{2}/.test(u)) { if (/[가-힣A-Za-z]{2}/.test(t)) s = t; break; } s = u; }   // 동네 이름 · 카페 같은 흔한 말은 빼고
-  const h = s.search(/[가-힣]/), e = s.search(/[A-Za-z]/);
-  if (h >= 0 && (e < 0 || h < e)) return s.slice(h).match(/^[가-힣]+/)[0].slice(0, 2); if (e >= 0) return s.slice(e).match(/^[A-Za-z]+/)[0].slice(0, 2); return [...s].slice(0, 2).join('');
-}
+const ic = (n, c) => `<svg class="ic${c ? ' ' + c : ''}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;   // 전용 아이콘 (icons.js)
+/* 가게마다 다르게 — 종류 아이콘 + 내가 넣은 사진 */
+const KIND = [[/애견|댕댕|멍|도그|dog|펫|pet|개카페|강아지|퍼피|puppy/i, 'dog', 'food'], ['피자', 'pizza'], ['치킨', 'leg'], ['돼지고기', 'meat'], ['소고기', 'meat'], ['정육', 'meat'], ['족발', 'meat'], ['곱창', 'stew'], ['초밥', 'sushi'], ['횟집', 'fish'], ['해산물', 'shrimp'], ['냉면', 'noodle'], ['국수', 'noodle'], ['베트남', 'noodle'], ['마라탕', 'chili'], ['중국', 'dumpling'], ['중식', 'dumpling'], ['파스타', 'pasta'], ['양식', 'pasta'], ['버거', 'burger'], ['분식', 'skewer'], ['돈가스', 'rice'], ['일식', 'onigiri'], ['국·탕', 'stew'], ['닭', 'leg'], ['한식', 'rice'], ['토스트', 'toast'], ['간이', 'toast'], ['세계', 'globe'], ['동남아', 'noodle'], ['아이스크림', 'ice'], ['맥주', 'beer'], ['주점', 'sake'], ['술집', 'sake'],
+  ['놀이터', 'paw'], ['글램핑', 'tent'], ['펜션', 'house'], ['바다', 'sea'], ['항구', 'anchor'], ['계곡', 'drop'], ['폭포', 'drop'], ['호수', 'lake'], ['습지', 'reed'], ['산책길', 'sign'], ['휴양림', 'pine'], ['산', 'mountain'], ['출렁다리', 'bridge'], ['사찰', 'pagoda'], ['성지', 'church'], ['역사', 'hanok'], ['마을', 'village'], ['테마파크', 'ferris'], ['전시', 'frame'], ['복합', 'shop'], ['레포츠', 'boat'], ['체험', 'basket'], ['명소', 'camera'], ['박물관', 'museum'], ['미술관', 'frame'], ['쇼핑', 'bag'], ['캠핑', 'tent'], ['공원', 'tree'], ['기념품', 'bag'], ['서점', 'shop']];
+const emo = p => { if (p.e) return p.e; const h = KIND.find(([k, , f]) => typeof k === 'string' ? p.k.includes(k) : f && EAT.includes(p.c) && k.test(p.n)); return p.e = h ? h[1] : CAT[p.c].i; };
 const shot = new Map();                               // 내가 넣은 사진 (이 폰에만 · IndexedDB)
 const DB = () => new Promise((ok, no) => { const r = indexedDB.open('petmap', 1); r.onupgradeneeded = () => r.result.createObjectStore('photo'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function photos() { try { const d = await DB(), t = d.transaction('photo').objectStore('photo'), k = t.getAllKeys(), v = t.getAll(); await new Promise((ok, no) => { t.transaction.oncomplete = ok; t.transaction.onerror = no; }); k.result.forEach((id, i) => shot.set(id, URL.createObjectURL(v.result[i]))); if (shot.size) { last = ''; if (!cur) draw(true); } } catch { } }
@@ -32,8 +33,8 @@ async function putPhoto(id, file) {
 }
 async function delPhoto(id) { try { const d = await DB(), t = d.transaction('photo', 'readwrite'); t.objectStore('photo').delete(id); await new Promise(ok => { t.oncomplete = ok; }); } catch { } shot.delete(id); last = ''; if (cur && cur.id === id) detail(cur); }
 function logo(p) {
-  const pic = shot.get(p.id) || (p.w && p.w.gt), [bg, fg] = hue(p.n);
-  return pic ? `<span class="em pic" aria-hidden="true"><img src="${esc(pic)}" alt="" loading="lazy"><i>${emo(p)}</i></span>` : `<span class="em lg" aria-hidden="true" style="background:${bg};color:${fg}"><u>${esc(mono(p))}</u><i>${emo(p)}</i></span>`;
+  const pic = shot.get(p.id) || (p.w && p.w.gt);
+  return pic ? `<span class="em pic" aria-hidden="true"><img src="${esc(pic)}" alt="" loading="lazy"><i>${ic(emo(p))}</i></span>` : `<span class="em" aria-hidden="true">${ic(emo(p))}</span>`;
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
@@ -42,11 +43,12 @@ const LS = {
 };
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), AND = /Android/.test(UA);
 const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const PLAY = AND && (() => { try { if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('petmap.play', 1); return !!sessionStorage.getItem('petmap.play'); } catch { return false; } })();   // 플레이 스토어 앱으로 열었는지
 const WIDE = matchMedia('(min-width:860px)');
 
-let wide = false, P = [], ID = new Map(), DAY = '', map = null, clu = null, me = null, cat = LS.get('cat', 'food'), q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
+let wide = false, P = [], ID = new Map(), DAY = '', map = null, clu = null, me = null, cat = LS.get('cat', 'food'), VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
 let fav = LS.get('fav', {}), seen = LS.get('seen', {});
-if (!CHIPS.some(c => c[0] === cat)) cat = 'food';
+if (!CAT1[cat]) cat = 'food';
 
 /* ───────── 작은 도구 ───────── */
 const norm = s => String(s).normalize('NFKC').toLowerCase().replace(/[\s()\[\]·.,'"&\-_/]/g, '');
@@ -57,13 +59,17 @@ const day = d => { const t = String(d).replace(/\D/g, ''); return t.slice(0, 4) 
 let tt; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 
 /* ───────── 거르기 ───────── */
-function inCat(p) { return cat === 'food' ? p.c !== 'o' : cat === 'fav' ? !!fav[p.id] : p.c === cat; }
+let sub = null;                                         // 'o:바다' 같은 세부 종류의 정규식
+function inCat(p) { return cat === 'food' ? EAT.includes(p.c) : cat === 'fav' ? !!fav[p.id] : cat === 'dog' ? EAT.includes(p.c) && emo(p) === 'dog' : cat[1] === ':' ? p.c === 'o' && (sub && sub.k === cat ? sub : (sub = { k: cat, r: new RegExp(cat.slice(2)) })).r.test(p.k) : p.c === cat; }
+/* 이런 말로 찾으면 따로 받는 종류까지 */
+const ASK = [['v', /병원|의료|메디|수의/], ['r', /약국/], ['s', /용품|사료|간식|펫샵|펫마트|몰리스/], ['g', /미용|그루밍|살롱|목욕/], ['d', /호텔|유치원|위탁|데이케어/], ['z', /장례|화장/]];
+const asked = q => ASK.filter(a => a[1].test(q)).map(a => a[0]);
 function words() { return q.split(/\s+/).map(norm).filter(Boolean); }
 function hits() {
   const w = words();
   if (only) return only;
   if (!w.length) return P.filter(inCat);
-  const all = P.filter(p => w.every(t => p.z.includes(t))), a = all.filter(p => cat === 'fav' ? fav[p.id] : cat === 'food' || p.c === cat);
+  const ok = asked(q).concat(cat), all = P.filter(p => (!FAR.includes(p.c) || ok.includes(p.c) || deepQ === q) && w.every(t => p.z.includes(t))), a = all.filter(p => cat === 'fav' ? fav[p.id] : cat === 'food' || inCat(p));
   wide = !a.length && all.length > 0; return wide ? all : a; // 고른 종류에 없으면 전체에서
 }
 function seenBox() { // 검색창 아래 ~ 판 위 = 실제로 보이는 지도
@@ -82,18 +88,19 @@ function shown() {
 /* ───────── 목록 ───────── */
 function tagHtml(p, list) {
   const t = [], v = seen[p.id], add = (c, x) => t.push(`<em class="tag ${c}">${x}</em>`);
-  if (v) add(v.r === 'no' ? 'no' : 'ok', `${VISIT[v.r][0]} ${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}`);
-  if (p.nw && Date.now() - Date.parse(p.nw) < 30 * 864e5) add('new', '🆕 새로 등록');
-  if (p.s & 1 && !list) add('ok', '식약처 등록');
+  if (v) add(v.r === 'no' ? 'no' : 'ok', `${ic(VISIT[v.r][0])}${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}`);
+  if (p.nw && Date.now() - Date.parse(p.nw) < 30 * 864e5) add('new', ic('new') + '새로 등록');
+  if (p.s & 1 && !list) add('ok', ic('check') + '식약처 등록');
+  if (p.c === 'v' && /24\s*시/.test(p.n)) add('cart', ic('moon') + '24시');
   if (p.w) {
-    if (p.w.st) add('cart', '🛒 개모차 · 이동장');
+    if (p.w.st) add('cart', ic('stroller') + '개모차 · 이동장');
     if (p.w.sz) add('', esc(p.w.sz));
     if (p.w.z1) add('', '일부 구역');
   }
   return t.length ? `<span class="tags">${t.join('')}</span>` : '';
 }
 function row(d, p) {
-  return `<div class="it"><button type="button" class="go" data-go="${p.id}">${logo(p)}<span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${p.q ? '약 ' : ''}${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
+  return `<div class="it"><button type="button" class="go" data-go="${p.id}">${logo(p)}<span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${p.q ? '약 ' : ''}${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${ic(fav[p.id] ? 'starf' : 'star')}</button></div>`;
 }
 let last = '';
 function draw(keep) {
@@ -101,13 +108,14 @@ function draw(keep) {
   const name = only ? '이 자리에 있는 곳' : q ? `‘${q}’` : cat === 'fav' ? '저장한 곳' : map ? '이 화면에' : '전국';
   const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length && me ? ' · 가까운 순' : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
-  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip"><span>📲 홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">✕</button></div>';
-  if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">📍 내 주변에서 찾기</button>';
-  if (q && map) h += `<button type="button" class="move" data-act="place">📍 <span>지도를 ‘${esc(q)}’ 근처로 옮기기</span></button>`;
-  if (only) h += '<button type="button" class="move" data-act="all">‹ 전체 목록으로</button>';
+  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${X}', ic('close'));
+  if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">' + ic('locate') + '내 주변에서 찾기</button>';
+  if (q && map) h += `<button type="button" class="move" data-act="place">${ic('pin')}<span>지도를 ‘${esc(q)}’ 근처로 옮기기</span></button>`;
+  if (only) h += '<button type="button" class="move" data-act="all">' + ic('back') + '전체 목록으로</button>';
   if (!a.length) {
-    h += cat === 'fav' && !q ? '<div class="msg"><b>아직 저장한 곳이 없어요</b>마음에 드는 곳의 ☆ 를 누르면 여기에 모여요.</div>'
-      : q ? '<div class="msg"><b>이 이름으로는 못 찾았어요</b>역이나 동네 이름이면 위의 📍 를 눌러 보세요.</div>'
+    h += cat === 'fav' && !q ? '<div class="msg"><b>아직 저장한 곳이 없어요</b>마음에 드는 곳의 별을 누르면 여기에 모여요.</div>'
+      : q && deepQ !== q ? '<div class="msg"><b>먹는 곳 · 숙소 · 나들이에는 없어요</b>병원 · 약국 · 용품샵에서도 찾아볼까요?<button type="button" class="big" data-act="deep">모든 종류에서 찾기</button></div>'
+      : q ? '<div class="msg"><b>이 이름으로는 못 찾았어요</b>역이나 동네 이름이면 위의 ‘근처로 옮기기’를 눌러 보세요.</div>'
       : '<div class="msg"><b>이 화면에는 없어요</b>지도를 조금 넓혀 보세요.<button type="button" class="big" data-act="near">가장 가까운 곳 보기</button></div>';
   } else {
     h += a.slice(0, more).map(x => row(...x)).join('');
@@ -121,32 +129,74 @@ function url(p) { return SITE + '/petmap/#' + p.id; }
 const full = p => p.a.replace(/^서울 /, '서울특별시 ').replace(/^경기 /, '경기도 ').replace(/^전남광주 /, '전남광주통합특별시 ');
 function find(p) { return p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + (p.d || p.a.split(' ')[1]); }
 const rest = w => (w.m || '').split(/\s*,\s*/).filter(t => t && !/유모차|이동장|켄넬|이동가방|케이지/.test(t)).join(', ');
+function hours(p) { // 공공데이터에 시간이 있으면 보여 주고, 지금 시간은 카카오맵 가게 페이지로
+  const o = p.w && p.w.o || p.o, d = String(p.w && p.w.o ? p.w.src === 'k' ? p.w.day : '' : p.od || '');
+  return `${o ? esc(o) + (d ? ` <span class="sm">${d.slice(0, 4)}년 ${+d.slice(4, 6)}월 조사</span>` : '') + '<br>' : ''}<a class="lk" style="margin:0;padding:0" href="${esc(kurl(p))}" target="_blank" rel="noopener">${o ? '지금 시간 확인하기' : '카카오맵에서 시간 보기'}</a>`;
+}
+const CARE = { v: p => (/24\s*시/.test(p.n) ? '이름에 24시가 들어간 병원이에요. 밤에는 응급만 보는 곳도 있으니 ' : '진료 시간은 병원마다 달라요. ') + '<b>가기 전에 전화로 확인</b>해 주세요.', r: () => '강아지 약을 파는 약국으로 조사된 곳이에요. 찾는 약이 있는지 <b>전화로 먼저 확인</b>해 주세요.', s: () => '강아지 · 고양이 용품을 파는 가게예요. 강아지랑 같이 들어갈 수 있는지는 가게마다 달라요.', g: () => '예약제인 곳이 많아요. <b>전화로 예약</b>하고 가 주세요.', d: () => '맡기기 전에 <b>예방접종 · 중성화 조건</b>을 전화로 확인해 주세요.', z: () => '24시간 상담하는 곳이 많아요. 먼저 전화해 보세요.' };
 function detail(p) {
-  const c = CAT[p.c], w = p.w, v = seen[p.id], T = p.t ? `<a href="tel:${esc(p.t)}">${esc(p.t)}</a>` : '';
-  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['시간', w && esc(w.o)], ['쉬는 날', w && esc(w.d)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
+  const w = p.w, v = seen[p.id], K = KK.get(p.id), tel = p.t || (K && K.t) || '', T = tel ? `<a href="tel:${esc(tel)}">${esc(tel)}</a>${p.t ? '' : ' <span class="sm">카카오맵</span>'}` : '';
+  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(w && w.d || p.f)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
-    cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>🐕 ${esc(w.p)}</p>`, w.st && '<p>🛒 <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>', rest(w) && `<p>🦮 ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
-  } else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
-  $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${emo(p)} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
-  <section class="box"><h3>네이버 길찾기</h3>${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : '<div class="row"><button type="button" class="nv" data-nv="car"><span aria-hidden="true">🚗</span>자동차</button><button type="button" class="nv" data-nv="walk"><span aria-hidden="true">🚶</span>걷기</button><button type="button" class="nv" data-nv="public"><span aria-hidden="true">🚌</span>대중교통</button></div>'}<button type="button" class="big w" data-nv="search">네이버에서 사진 · 메뉴 보기</button>${p.t ? `<a class="big" href="tel:${esc(p.t)}">📞 전화로 확인하기</a>` : ''}</section>
+    cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>${ic('dog')} ${esc(w.p)}</p>`, w.st && `<p>${ic('stroller')} <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>`, rest(w) && `<p>${ic('collar')} ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
+  } else if (CARE[p.c]) cond = `<p>${CARE[p.c](p)}</p>`;
+  else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
+  $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${ic(emo(p))} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
+  <section class="box"><h3>네이버 길찾기</h3>${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
+  <section class="box"><h3>후기 · 별점 · 사진${EAT.includes(p.c) ? ' · 메뉴' : ''}</h3><a class="big" style="margin-top:0" href="${esc(kurl(p))}" target="_blank" rel="noopener">${ic('star')} 카카오맵에서 후기 · 별점 보기</a><button type="button" class="big w" data-nv="search">${ic('camera')} 네이버에서 사진${EAT.includes(p.c) ? ' · 메뉴' : ''} 보기</button></section>
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
-  <section class="box"><h3>강아지 동반 조건</h3>${cond}</section>
+  <section class="box"><h3>${CARE[p.c] ? '가기 전에' : '강아지 동반 조건'}</h3>${cond}${w && w.src === 'k' ? `<p class="sm" style="margin-top:8px">${w.day.slice(0, 4)}년 ${+w.day.slice(4, 6)}월에 조사한 자료예요. 예약할 때 강아지랑 간다고 꼭 말해 주세요.</p>` : ''}</section>
   ${shot.get(p.id) ? `<figure class="ph"><img src="${esc(shot.get(p.id))}" alt="내가 넣은 ${esc(p.n)} 사진"><figcaption>내가 넣은 사진 · 이 폰에만 있어요 <button type="button" class="lk" data-act="delpic">지우기</button></figcaption></figure>` : ''}
-  <section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}"><span aria-hidden="true">${x[0]}</span>${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p><label class="big w" style="margin-top:10px;cursor:pointer">📷 ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>
+  ${CARE[p.c] ? '' : `<section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}">${ic(x[0])}${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p><label class="big w" style="margin-top:10px;cursor:pointer">${ic('camera')} ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>`}
   <section class="box"><dl>${dl.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl></section>
+  ${K && K.pk && K.pk.length ? `<section class="box"><h3>${ic('park')} 근처 주차장</h3><ul class="pk">${K.pk.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${esc(x.n)}</b><span>${km(x.d)}</span></a></li>`).join('')}</ul><p class="sm" style="margin-top:8px">가게에서 직선으로 잰 거리예요. 요금 · 시간은 눌러서 카카오맵에서 확인해 주세요.</p></section>` : ''}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
-  <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${fav[p.id] ? '★ 저장됨' : '☆ 저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">친구에게 보내기</button></div>
-  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, w && `한국관광공사 (${day(w.day)} 수정)`].filter(Boolean).join(' · ')}</p></div>`;
+  <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
+  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k || K.pk && K.pk.length) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+}
+/* ───────── 카카오맵 정보 — 가게를 열 때마다 받아서 화면에만 보여 줌 (파일 · 저장소에 남기지 않고, 네이버 링크에도 쓰지 않음) ───────── */
+const KK = new Map();
+const kname = p => p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+const kurl = p => (KK.get(p.id) || {}).u || 'https://map.kakao.com/link/search/' + encodeURIComponent(kname(p) + ' ' + (p.d || p.a.split(' ')[1]));
+const names = p => { const o = kname(p), i = (p.n.match(/\(([^)]{2,})\)/) || [])[1], k = (p.n.match(/[가-힣0-9][가-힣0-9\s]*/g) || []).sort((a, b) => b.length - a.length)[0]; return [...new Set([o, i, k].map(s => (s || '').trim()).filter(s => s.length > 1))]; };   // 달파도(dalpado) → 바깥 이름 · 괄호 안 이름 · 한글만
+const road = s => { const m = String(s || '').replace(/\s+/g, '').match(/([가-힣0-9·]+(?:로|길))(\d+(?:-\d+)?)/); return m ? m[1].replace(/^.*[시군구읍면]/, '') + m[2] : ''; };
+function alike(a, b) { // 이름이 얼마나 같은지 0 ~ 1 (두 글자씩 겹치는 비율)
+  const f = s => norm(s).replace(/cafe|까페/g, '카페').replace(/coffee/g, '커피').replace(/bakery/g, '베이커리'); a = f(a); b = f(b); if (!a || !b) return 0; if (a === b) return 1; if (a.includes(b) || b.includes(a)) return .9;
+  const g = s => new Set([...s].slice(1).map((c, i) => s[i] + c)), x = g(a), y = g(b); let n = 0; x.forEach(t => { if (y.has(t)) n++; }); return n / Math.max(1, Math.min(x.size, y.size));
+}
+function kakaoInfo(p) {
+  if (!map || !kakao.maps.services || KK.has(p.id)) return;
+  const k = kakao.maps, S = k.services, ps = new S.Places(), o = { t: '', k: '', u: '', pk: [] }, at = new k.LatLng(p.y, p.x), R = road(p.a);
+  const show = () => { if (cur !== p) return; const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; };
+  const park = where => ps.categorySearch('PK6', (r, ok) => { if (ok === S.Status.OK) { o.pk = r.filter(x => !/전기차|충전/.test(x.category_name + x.place_name)).slice(0, 3).map(x => ({ n: x.place_name, d: +x.distance, u: safe(x.place_url) })).filter(x => x.u); if (o.pk.length) show(); } }, { location: where, radius: 500, sort: S.SortBy.DISTANCE });
+  const safe = u => /^https?:\/\/place\.map\.kakao\.com\/\d+$/.test(u) ? u.replace(/^http:/, 'https:') : '';
+  KK.set(p.id, o);
+  const N = names(p);
+  const find = i => ps.keywordSearch(N[i], (r, ok) => {
+    const b = ok !== S.Status.OK ? null : r.filter(x => x.category_group_code !== 'PK6').map(x => { const n = Math.max(...N.map(t => alike(x.place_name, t))), same = R && road(x.road_address_name) === R, d = +x.distance; return { x, s: n + (same ? .6 : 0) - (p.q ? 0 : d / 1000), good: n >= .9 && (same || p.q || d < 150) || n >= .5 && (same || !p.q && d < 40) }; }).filter(x => x.good).sort((m, n) => n.s - m.s)[0];
+    if (!b && i + 1 < N.length) return find(i + 1);
+    if (b) { o.t = b.x.phone || ''; o.k = b.x.category_name.replace(/ > /g, ' › '); o.u = safe(b.x.place_url); show(); }
+    if (!p.q) park(at); else if (b) park(new k.LatLng(+b.x.y, +b.x.x));
+  }, { location: at, radius: p.q ? 3000 : 400 });
+  find(0);
 }
 let LATE = [];
 function late() { if (!map || !kakao.maps.services) return; const S = kakao.maps.services, G = new S.Geocoder(); let n = LATE.length; LATE.forEach(p => G.addressSearch(full(p), (r, ok) => { if (ok === S.Status.OK && r.length) { p.y = +r[0].y; p.x = +r[0].x; P.push(p); } if (!--n) { pins(); if (!cur) draw(true); } })); }
+const got = {}; let deepQ = '';                          // 동물병원 · 약국 · 용품샵 … 는 고르거나 찾을 때만 받음
+function need(c) {
+  if (!FAR.includes(c) || got[c]) return got[c] || Promise.resolve();
+  return got[c] = fetch(`cat/${c}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
+    VDAY = j.day; for (const [id, n, a, d, y, x, t, o, f] of j.p) { const p = { id, n, a, d, y, x, c, k: CAT[c].n, s: 8, t, o, f, od: o && '202211' }; p.z = norm(n + a + d + p.k); P.push(p); ID.set(id, p); }
+    last = ''; pins(); if (!cur) draw();
+  }).catch(() => { delete got[c]; toast(`${CAT[c].n} 자료를 못 받았어요. 인터넷을 확인해 주세요`); });
+}
 let deep = null;                                        // 나들이의 자세한 글(detail.json) — 지도가 뜬 뒤에 한 번만 받음
 function more2() { return deep || (deep = fetch('detail.json').then(r => r.json()).then(j => { for (const id in j) { const p = ID.get(id); if (p) p.w = Object.assign(p.w || {}, j[id], { full: 1 }); } }).catch(() => { deep = null; })); }
 function openP(id, from) {
   const p = ID.get(id); if (!p) return;
-  const was = cur; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0;
-  $('#title').innerHTML = '<button type="button" id="back" class="lk" style="margin:0;font-size:16px;min-height:44px">‹ 목록으로</button>';
+  const was = cur; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0; kakaoInfo(p);
+  $('#title').innerHTML = '<button type="button" id="back" class="lk" style="margin:0;font-size:16px;min-height:44px">' + ic('back') + '목록으로</button>';
   if (from !== 'pop') history[was ? 'replaceState' : 'pushState']({ id }, '', '#' + id);
   if (!WIDE.matches && snap !== 'half') setSnap('half');
   mark(p, true);
@@ -214,11 +264,9 @@ function setSnap(s) {
 /* ───────── 지도 ───────── */
 const icons = {};
 function icon(p) {
-  const c = p.c, key = c + emo(p); if (icons[key]) return icons[key];
-  const s = 34, r = 3, v = document.createElement('canvas'); v.width = s * r; v.height = (s + 7) * r; const g = v.getContext('2d'); g.scale(r, r);
-  g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 5; g.shadowOffsetY = 1.5; g.fillStyle = CAT[c].col; g.beginPath(); g.arc(17, 17, 14, 0, 7); g.fill(); g.beginPath(); g.moveTo(11.5, 28); g.lineTo(17, 36); g.lineTo(22.5, 28); g.fill();
-  g.shadowColor = 'transparent'; g.fillStyle = '#fff'; g.beginPath(); g.arc(17, 17, 11.6, 0, 7); g.fill(); g.font = '14.5px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(emo(p), 17, 18);
-  const k = kakao.maps; return icons[key] = new k.MarkerImage(v.toDataURL(), new k.Size(s, s + 7), { offset: new k.Point(17, 36) });
+  const c = p.c, key = c + emo(p); if (icons[key]) return icons[key]; const k = kakao.maps;
+  const v = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="43" viewBox="0 0 36 43" fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="18" cy="40.4" rx="5" ry="1.7" fill="#000" fill-opacity=".22"/><path d="M18 40.2c-.7 0-1.3-.3-1.7-.9C11.200 32.300 3 26.300 3 17.600a15 15 0 1 1 30 0c0 8.700-8.200 14.700-13.300 21.700-.4.6-1 .9-1.700.9Z" fill="${CAT[c].col}" stroke="#fff" stroke-width="1.800"/><g transform="translate(7.900 7.300) scale(.84)" style="color:#fff">${IC[emo(p)]}</g></svg>`;
+  return icons[key] = new k.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v), new k.Size(36, 43), { offset: new k.Point(18, 40) });
 }
 const same = (a, b) => Math.abs(a.x - b.x) < 3e-5 && Math.abs(a.y - b.y) < 3e-5;
 function group(a) { if (a.length === 1) return openP(a[0].id); if (cur) closeP(); only = a; more = 40; draw(); if (snap === 'peek') setSnap('half'); }
@@ -281,24 +329,33 @@ function locate(quiet) {
   }, e => {
     b.classList.remove('wait'); if (quiet) return;
     if (e.code === 1) { LS.set('nogeo', 1); last = ''; if (!cur) draw(true); }
-    if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
+    if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : PLAY ? '<p>폰 <b>설정 → 애플리케이션 → 애견동반 → 권한 → 위치</b>에서 <b>앱 사용 중에만 허용</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }
 
 /* ───────── 안내 창 ───────── */
 function dlg(h) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); $('#dlgbody').focus({ preventScroll: true }); d.scrollTop = 0; }
 const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
-const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => p.c !== 'o')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b></p>
+const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
-<h3>자료</h3><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>위치 · 업종: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>지도: 카카오맵</li></ul>
-<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 기록은 이 폰에만 있어서, 앱을 지우면 같이 지워져요.</p>${APP ? '' : HOW().replace('h2', 'h3').replace('/h2', '/h3')}<p class="sm">버전 ${VER}</p>`; };
+<h3>자료</h3><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>지도 · 전화 · 주차장: 카카오맵</li></ul>
+<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 기록과 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p>${APP ? '' : HOW().replace('h2', 'h3').replace('/h2', '/h3')}<p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
 
+for (const [k, i] of [['clear', 'close'], ['info', 'info'], ['snapbtn', 'up']]) $('#' + k).innerHTML = ic(i); $('#locate span').innerHTML = ic('locate');
+
 /* ───────── 누르기 ───────── */
-function setQ(s) { q = s.trim(); if ($('#q').value.trim() !== q) $('#q').value = s; $('#clear').hidden = !s; only = null; more = 40; if (cur) closeP(); pins(); draw(); }
-function chips() { $('#chips').innerHTML = CHIPS.map(([k, n]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${n}</button>`).join(''); const on = $('#chips [aria-pressed=true]'), c = $('#chips'); if (on && !WIDE.matches) c.scrollTo({ left: on.offsetLeft - (c.offsetWidth - on.offsetWidth) / 2, behavior: map ? 'smooth' : 'auto' }); }
-$('#chips').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; LS.set('cat', cat); only = null; more = 40; if (cur) closeP(); chips(); pins(); draw(); if (snap === 'peek') setSnap('half'); if (cat === 'fav' && !q) { const a = hits(); if (a.length) fit(a); } };
+function setQ(s) { q = s.trim(); deepQ = ''; asked(q).forEach(need); if ($('#q').value.trim() !== q) $('#q').value = s; $('#clear').hidden = !s; only = null; more = 40; if (cur) closeP(); pins(); draw(); }
+function chips() {
+  const L = [...CHIPS]; if (!L.includes(cat) && cat !== 'fav') L.unshift(cat); L.push('fav');
+  $('#chips').innerHTML = `<button type="button" data-all aria-label="종류 전체 보기">${ic('grid')}</button>` + L.map(k => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${ic(CAT1[k][1])}${CAT1[k][2].replace(' 전체', '')}</button>`).join('');
+  const on = $('#chips [aria-pressed=true]'), c = $('#chips'); if (on && !WIDE.matches) c.scrollTo({ left: on.offsetLeft - (c.offsetWidth - on.offsetWidth) / 2, behavior: map ? 'smooth' : 'auto' });
+}
+function pick(k) { cat = k; LS.set('cat', cat); need(cat); only = null; more = 40; if (cur) closeP(); chips(); pins(); draw(); if (snap === 'peek') setSnap('half'); if (cat === 'fav' && !q) { const a = hits(); if (a.length) fit(a); } }
+const GRID = () => '<h2>무엇을 찾아요?</h2>' + CATS.map(([t, L]) => `<h3>${t}</h3><div class="grid">${L.map(([k, i, n]) => `<button type="button" data-pick="${k}" aria-pressed="${k === cat}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div>`).join('');
+$('#dlgbody').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { $('#dlg').close(); pick(b.dataset.pick); } });
+$('#chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('all' in b.dataset) dlg(GRID()); else pick(b.dataset.cat); };
 let qt; $('#q').oninput = e => { clearTimeout(qt); const s = e.target.value; $('#clear').hidden = !s; qt = setTimeout(() => setQ(s), 220); };
 $('#q').onfocus = () => { if (!WIDE.matches) setSnap('full'); };
 $('#clear').onclick = () => { setQ(''); $('#q').focus(); };
@@ -307,10 +364,11 @@ $('#locate').onclick = () => locate(false);
 $('#body').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) return openP(d.go);
-  if (d.fav) { if (fav[d.fav]) delete fav[d.fav]; else fav[d.fav] = 1; LS.set('fav', fav); const on = !!fav[d.fav]; b.setAttribute('aria-pressed', on); b.textContent = b.classList.contains('star') ? (on ? '★' : '☆') : (on ? '★ 저장됨' : '☆ 저장'); last = ''; if (cat === 'fav') { pins(); if (!cur) draw(true); } return toast(on ? '저장했어요' : '저장을 지웠어요'); }
+  if (d.fav) { if (fav[d.fav]) delete fav[d.fav]; else fav[d.fav] = 1; LS.set('fav', fav); const on = !!fav[d.fav]; b.setAttribute('aria-pressed', on); b.innerHTML = ic(on ? 'starf' : 'star') + (b.classList.contains('star') ? '' : on ? ' 저장됨' : ' 저장'); last = ''; if (cat === 'fav') { pins(); if (!cur) draw(true); } return toast(on ? '저장했어요' : '저장을 지웠어요'); }
   if (d.nv) return naver(cur, d.nv);
   if (d.vi) { const o = seen[cur.id]; if (o && o.r === d.vi) delete seen[cur.id]; else seen[cur.id] = { r: d.vi, t: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), m: o ? o.m : '' }; LS.set('seen', seen); const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; last = ''; return; }
   switch (d.act) {
+    case 'deep': { const s = q; b.disabled = true; await Promise.all([...FAR].map(need)); if (q !== s) return; deepQ = q; last = ''; pins(); draw(); const a = hits(); if (a.length) fit(a.slice(0, 60)); return; }
     case 'more': more += 60; return draw(true);
     case 'how': return dlg(HOW());
     case 'tipx': LS.set('tip', 1); last = ''; return draw(true);
@@ -355,6 +413,7 @@ addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(
     LATE = P.filter(p => p.q === 2); P = P.filter(p => p.q !== 2);
     for (const p of [...P, ...LATE]) { p.z = norm([p.n, p.a, p.d || '', p.k, CAT[p.c].n, p.c === 'b' ? '베이커리' : ''].join(' ')); ID.set(p.id, p); }
   } catch { $('#title').textContent = '자료를 못 불러왔어요'; $('#list').innerHTML = '<div class="msg"><b>인터넷 연결을 확인해 주세요</b><button type="button" class="big" onclick="location.reload()">다시 불러오기</button></div>'; return; }
+  await Promise.all([...new Set([cat, location.hash[1], ...Object.keys(fav).map(k => k[0])])].filter(c => c && FAR.includes(c)).map(need));
   draw(); const e = await m; if (e instanceof Error) { $('#map').classList.add('off'); console.warn('지도', e.message); } else start();
   const id = location.hash.slice(1); if (id && ID.has(id)) { history.replaceState(null, '', location.pathname); openP(id); } else draw();
   setTimeout(() => { more2(); late(); }, 1500); photos();

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.gmlrms1016.petmap",
+      "sha256_cert_fingerprints": ["80:0C:F9:B1:69:29:EF:14:12:BE:E0:CB:C2:D6:E7:84:99:86:E6:05:3F:D2:9A:79:6F:D6:1B:86:2E:99:38:4C"]
+    }
+  }
+]

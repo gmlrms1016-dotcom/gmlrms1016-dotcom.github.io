@@ -1,5 +1,5 @@
 // 새 버전이 있으면 새것, 인터넷이 안 되면 저장해 둔 것 (지도 그림은 저장하지 않음)
-const C = 'petmap-2.0.1', F = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'data.json', 'detail.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const C = 'petmap-2.1.0', F = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'icons.js', 'data.json', 'detail.json', 'manifest.webmanifest', 'privacy.html', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('petmap-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
