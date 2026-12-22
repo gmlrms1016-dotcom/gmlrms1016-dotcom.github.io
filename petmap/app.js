@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.1.2', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.1.3', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -67,7 +67,7 @@ function tagHtml(p, list) {
 }
 function row(d, p) {
   const c = CAT[p.c];
-  return `<div class="it"><button type="button" class="go" data-go="${p.id}"><span class="em ${p.c}${p.w && p.w.gt ? ' pic' : ''}" aria-hidden="true">${c.e}${p.w && p.w.gt ? `<img src="${esc(p.w.gt)}" alt="" loading="lazy">` : ''}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
+  return `<div class="it"><button type="button" class="go" data-go="${p.id}"><span class="em ${p.c}${p.w && p.w.gt ? ' pic' : ''}" aria-hidden="true">${c.e}${p.w && p.w.gt ? `<img src="${esc(p.w.gt)}" alt="" loading="lazy">` : ''}</span><span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${p.q ? '약 ' : ''}${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${fav[p.id] ? '★' : '☆'}</button></div>`;
 }
 let last = '';
 function draw(keep) {
@@ -92,17 +92,18 @@ function draw(keep) {
 
 /* ───────── 상세 ───────── */
 function url(p) { return SITE + '/petmap/#' + p.id; }
+const full = p => p.a.replace(/^서울 /, '서울특별시 ').replace(/^경기 /, '경기도 ');
 function find(p) { return p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + (p.d || p.a.split(' ')[1]); }
 const rest = w => (w.m || '').split(/\s*,\s*/).filter(t => t && !/유모차|이동장|켄넬|이동가방|케이지/.test(t)).join(', ');
 function detail(p) {
   const c = CAT[p.c], w = p.w, v = seen[p.id], T = p.t ? `<a href="tel:${esc(p.t)}">${esc(p.t)}</a>` : '';
-  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>${p.q ? '<br><span class="sm">옆 건물 기준이라 핀이 조금 다를 수 있어요</span>' : ''}`], ['전화', T], ['시간', w && esc(w.o)], ['쉬는 날', w && esc(w.d)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
+  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['시간', w && esc(w.o)], ['쉬는 날', w && esc(w.d)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
     cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>🐕 ${esc(w.p)}</p>`, w.st && '<p>🛒 <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>', rest(w) && `<p>🦮 ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
   } else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${c.e} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
-  <section class="box"><h3>네이버 길찾기</h3><div class="row"><button type="button" class="nv" data-nv="car"><span aria-hidden="true">🚗</span>자동차</button><button type="button" class="nv" data-nv="walk"><span aria-hidden="true">🚶</span>걷기</button><button type="button" class="nv" data-nv="public"><span aria-hidden="true">🚌</span>대중교통</button></div><button type="button" class="big w" data-nv="search">네이버에서 사진 · 메뉴 보기</button>${p.t ? `<a class="big" href="tel:${esc(p.t)}">📞 전화로 확인하기</a>` : ''}</section>
+  <section class="box"><h3>네이버 길찾기</h3>${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : '<div class="row"><button type="button" class="nv" data-nv="car"><span aria-hidden="true">🚗</span>자동차</button><button type="button" class="nv" data-nv="walk"><span aria-hidden="true">🚶</span>걷기</button><button type="button" class="nv" data-nv="public"><span aria-hidden="true">🚌</span>대중교통</button></div>'}<button type="button" class="big w" data-nv="search">네이버에서 사진 · 메뉴 보기</button>${p.t ? `<a class="big" href="tel:${esc(p.t)}">📞 전화로 확인하기</a>` : ''}</section>
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
   <section class="box"><h3>강아지 동반 조건</h3>${cond}</section>
   <section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}"><span aria-hidden="true">${x[0]}</span>${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p></section>
@@ -128,8 +129,8 @@ addEventListener('popstate', () => { const id = location.hash.slice(1); if (id &
 
 /* ───────── 네이버로 보내기 (좌표 · 이름은 공공데이터만 씀) ───────── */
 function links(p, how) {
-  const n = encodeURIComponent(p.n), s = encodeURIComponent(find(p)), a = 'appname=' + encodeURIComponent(SITE), web = 'https://map.naver.com/p/search/' + s;
-  const path = how === 'search' ? `search?query=${s}&${a}` : `route/${how}?dlat=${p.y}&dlng=${p.x}&dname=${n}&${a}`;
+  const n = encodeURIComponent(p.n), s = encodeURIComponent(how === 'addr' ? full(p) : find(p)), a = 'appname=' + encodeURIComponent(SITE), web = 'https://map.naver.com/p/search/' + s;
+  const path = how === 'search' || how === 'addr' ? `search?query=${s}&${a}` : `route/${how}?dlat=${p.y}&dlng=${p.x}&dname=${n}&${a}`;
   return { web, ios: 'nmap://' + path, and: `intent://${path}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end` };
 }
 function naver(p, how) {
@@ -200,11 +201,18 @@ function goTo(at, lv) { // 검색창과 아래 판 사이 = 보이는 곳 가운
   const h = sheet.offsetHeight - (snap === 'peek' ? snaps().peek : snaps().half), top = 118, mid = (top + innerHeight - h) / 2, j = map.getProjection(), c = j.containerPointFromCoords(at);
   map.setCenter(j.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y + $('#map').offsetHeight / 2 - mid)));
 }
+function exact(p) { // 좌표가 대략인 곳은 카카오 지도 위의 핀만 주소로 다시 맞춤 (저장하거나 네이버 링크에 쓰지 않음)
+  if (!p.q || !map || !kakao.maps.services) return; const S = kakao.maps.services;
+  new S.Geocoder().addressSearch(full(p), (r, ok) => {
+    if (ok !== S.Status.OK || !r.length) return; const at = new kakao.maps.LatLng(+r[0].y, +r[0].x);
+    if (p.m) p.m.setPosition(at); if (cur === p) { if (pin) pin.setPosition(at); goTo(at, Math.min(4, map.getLevel())); }
+  });
+}
 function mark(p, move) {
   if (!map) return; if (pin) { pin.setMap(null); pin = null; } if (!p) return;
   const k = kakao.maps, at = new k.LatLng(p.y, p.x), el = document.createElement('div'); el.className = 'pin'; el.innerHTML = `<b>${esc(p.n)}</b><i></i>`;
   pin = new k.CustomOverlay({ position: at, content: el, yAnchor: 1.55, zIndex: 9 }); pin.setMap(map);
-  if (move) goTo(at, Math.min(4, map.getLevel()));
+  if (move) goTo(at, Math.min(4, map.getLevel())); exact(p);
 }
 function fit(a) {
   if (!map || !a.length) return; const k = kakao.maps, b = new k.LatLngBounds(); a.forEach(p => b.extend(new k.LatLng(p.y, p.x)));
