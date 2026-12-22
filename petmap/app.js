@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.0.2', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.0.3', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -231,7 +231,9 @@ function locate(quiet) {
   if (!navigator.geolocation) return quiet || toast('이 기기에서는 위치를 쓸 수 없어요');
   const b = $('#locate'); b.classList.add('wait');
   navigator.geolocation.getCurrentPosition(r => {
-    b.classList.remove('wait'); b.classList.add('on'); me = { y: r.coords.latitude, x: r.coords.longitude }; only = null;
+    b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
+    if (P.length && Math.min(...P.map(p => dist(at0, p))) > 60000) return quiet || toast('지금 있는 곳 근처에는 아직 없어요. 서울 · 경기만 있어요');
+    b.classList.add('on'); me = at0; only = null;
     if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 3, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
     if (cur) detail(cur); else draw();
   }, e => {
@@ -242,7 +244,7 @@ function locate(quiet) {
 
 /* ───────── 안내 창 ───────── */
 function dlg(h) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); $('#dlgbody').focus({ preventScroll: true }); d.scrollTop = 0; }
-const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>아래(또는 위)의 <b>공유</b> 버튼을 눌러요. 안 보이면 <b>⋯</b> 안에 있어요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
+const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. 지금은 <b>서울 · 경기</b>만 있어요.</p><p>먹는 곳 <b>${n(p => p.c !== 'o')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
 <h3>자료</h3><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>위치 · 업종: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>지도: 카카오맵</li></ul>
