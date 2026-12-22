@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '1.0.3', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '1.0.4', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', e: '☕', col: '#9A6A3F' }, f: { n: '식당', e: '🍽️', col: '#E2603F' }, b: { n: '빵집', e: '🥐', col: '#D98E1F' },
   p: { n: '술집', e: '🍺', col: '#7A6BB5' }, o: { n: '나들이', e: '🌳', col: '#3F8F5F' }
@@ -281,6 +281,14 @@ $('#body').onclick = async e => {
 $('#body').addEventListener('change', e => { if (e.target.id === 'memo' && cur && seen[cur.id]) { seen[cur.id].m = e.target.value.trim(); LS.set('seen', seen); toast('메모를 저장했어요'); } });
 $('#title').onclick = e => { if (e.target.closest('#back')) closeP(); };
 $('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); } }, true);
+
+/* 켜 둔 앱으로 돌아왔을 때 새 버전이 있으면 새로 엶 (가게를 보고 있을 때는 그대로) */
+let hid = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hid = Date.now(); return; }
+  if (!hid || Date.now() - hid < 60000 || cur) return;
+  try { const v = ((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/petmap-([\d.]+)/) || [])[1]; if (v && v !== VER && !cur) location.reload(); } catch { }
+});
 
 window.petmap = { links, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
 
