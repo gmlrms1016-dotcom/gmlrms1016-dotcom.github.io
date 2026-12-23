@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.1', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -138,14 +138,15 @@ function url(p) { return SITE + '/petmap/#' + p.id; }
 const full = p => p.a.replace(/^서울 /, '서울특별시 ').replace(/^경기 /, '경기도 ').replace(/^전남광주 /, '전남광주통합특별시 ');
 function find(p) { return p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ' + (p.d || p.a.split(' ')[1]); }
 const rest = w => (w.m || '').split(/\s*,\s*/).filter(t => t && !/유모차|이동장|켄넬|이동가방|케이지/.test(t)).join(', ');
+const newH = p => String(p.od || '').endsWith('v');   // 대한민국 구석구석 시간 (쉬는 시간까지 있어서 먼저 씀)
 function hours(p) { // 공공데이터에 시간이 있으면 보여 주고, 지금 시간은 네이버 가게 화면으로
-  const o = p.w && p.w.o || p.o, d = String(p.w && p.w.o ? p.w.src === 'k' ? p.w.day : '' : p.od || '');
-  const n = openAt(p); return `${n ? `<b class="${n.on ? 'on' : 'off'}">${n.on && !n.all ? '열려 있을 시간 · ' : ''}${when(n)}</b><br>` : ''}${o ? esc(o) + (d ? ` <span class="sm">${d.slice(0, 4)}년 ${+d.slice(4, 6)}월 조사</span>` : '') + '<br>' : ''}<a class="lk" style="margin:0;padding:0" href="${esc(links(p, 'search').web)}" target="_blank" rel="noopener">${o ? '지금 시간 확인하기' : '네이버에서 시간 보기'}</a>`;
+  const v = newH(p), o = !v && p.w && p.w.o || p.o, d = String(!v && p.w && p.w.o ? p.w.src === 'k' ? p.w.day : '' : p.od || '');
+  const n = openAt(p); return `${n ? `<b class="${n.on ? 'on' : 'off'}">${n.on && !n.all ? '열려 있을 시간 · ' : ''}${when(n)}</b><br>` : ''}${o ? esc(o.replace(/(\S+) (\d\d:\d\d~\d\d:\d\d), \1 (?=\d\d:)/g, '$1 $2, ')) + (d ? ` <span class="sm">${d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${d[6] ? '한국관광공사' : '조사'}</span>` : '') + '<br>' : ''}<a class="lk" style="margin:0;padding:0" href="${esc(links(p, 'search').web)}" target="_blank" rel="noopener">${o ? '지금 시간 확인하기' : '네이버에서 시간 보기'}</a>`;
 }
 const CARE = { v: p => (/24\s*시/.test(p.n) ? '이름에 24시가 들어간 병원이에요. 밤에는 응급만 보는 곳도 있으니 ' : '진료 시간은 병원마다 달라요. ') + '<b>가기 전에 전화로 확인</b>해 주세요.', r: () => '강아지 약을 파는 약국으로 조사된 곳이에요. 찾는 약이 있는지 <b>전화로 먼저 확인</b>해 주세요.', s: () => '강아지 · 고양이 용품을 파는 가게예요. 강아지랑 같이 들어갈 수 있는지는 가게마다 달라요.', g: () => '예약제인 곳이 많아요. <b>전화로 예약</b>하고 가 주세요.', d: () => '맡기기 전에 <b>예방접종 · 중성화 조건</b>을 전화로 확인해 주세요.', z: () => '24시간 상담하는 곳이 많아요. 먼저 전화해 보세요.' };
 function detail(p) {
   const w = p.w, v = seen[p.id], K = KK.get(p.id), tel = p.t || (K && K.t) || '', T = tel ? `<a href="tel:${esc(tel)}">${esc(tel)}</a>${p.t ? '' : ' <span class="sm">카카오맵</span>'}` : '';
-  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(w && w.d || p.f)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
+  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(newH(p) && p.f || w && w.d || p.f)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
     cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>${ic('dog')} ${esc(w.p)}</p>`, w.st && `<p>${ic('stroller')} <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>`, rest(w) && `<p>${ic('collar')} ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
@@ -163,7 +164,7 @@ function detail(p) {
   ${ad('detail', 300, 250)}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
   <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
-  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && !newH(p) && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', newH(p) && '한국관광공사 대한민국 구석구석 (영업시간)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
   ads();
 }
 /* ───────── 주차 — 가게 건물의 주차부터 (park.json · cat 의 10번째 칸: "되는지|칸|무료|요금|자리|출처|때") · 안 되거나 모르는 곳만 근처 주차장 (lot/<타일>.json + 카카오맵) ───────── */
@@ -685,8 +686,8 @@ function dows(s) { // '월~금' → [1,2,3,4,5] (0 일 ~ 6 토 · 7 공휴일) �
   const m = s.match(/^([일월화수목금토])(?:\s*~\s*([일월화수목금토]))?$/), P2 = s.split(/\s+(?!~)(?<!~\s*)/); if (!m && P2.length > 1) { const a = P2.map(dows); return a.every(Boolean) ? a.flat() : null; } if (!m) return null; const o = [], b = DW.indexOf(m[2] || m[1]); for (let i = DW.indexOf(m[1]); ; i = (i + 1) % 7) { o.push(i); if (i === b) return o; }
 }
 function week(p) {
-  const o = p.w && p.w.o || p.o || ''; if (!o) return null; if (p.hk === o) return p.hr; p.hk = o; p.hr = null;
-  const f = String((p.w && p.w.o ? p.w.d : p.f) || '').replace(/요일/g, '').replace(/[첫둘셋넷]째/g, x => '첫둘셋넷'.indexOf(x[0]) + 1 + '째').replace(/(\d)째\s*주?\s*,?\s*(?=\d째)/g, '$1,'), T = Array(8).fill(null); let w = [], any = 0, m;
+  const v = newH(p), o = !v && p.w && p.w.o || p.o || ''; if (!o) return null; if (p.hk === o) return p.hr; p.hk = o; p.hr = null;
+  const f = String((!v && p.w && p.w.o ? p.w.d : p.f) || '').replace(/요일/g, '').replace(/[첫둘셋넷]째/g, x => '첫둘셋넷'.indexOf(x[0]) + 1 + '째').replace(/(\d)째\s*주?\s*,?\s*(?=\d째)/g, '$1,'), T = Array(8).fill(null); let w = [], any = 0, m;
   if (/상시\s*개방|^24\s*시간/.test(o)) { T.fill([[0, 1440]]); any = 1; }
   else for (const t of o.replace(/\s*\([^()]*(마감|휴게|브레이크)[^()]*\)/g, '').split(/\s*,\s*/)) {
     m = t.match(/^(.*?)\s*(\d{1,2}):(\d\d)\s*~\s*(?:익일\s*|다음날\s*)?(\d{1,2}):(\d\d)$/); const d = dows(m ? m[1] : t); if (!m) { w = d && t.trim() ? w.concat(d) : []; continue; }
