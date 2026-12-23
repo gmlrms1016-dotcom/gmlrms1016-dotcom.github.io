@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.3.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.4.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -46,7 +46,7 @@ const APP = matchMedia('(display-mode: standalone)').matches || navigator.standa
 const PLAY = AND && (() => { try { if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('petmap.play', 1); return !!sessionStorage.getItem('petmap.play'); } catch { return false; } })();   // 플레이 스토어 앱으로 열었는지
 const WIDE = matchMedia('(min-width:860px)');
 
-let wide = false, P = [], ID = new Map(), DAY = '', map = null, clu = null, me = null, cat = LS.get('cat', 'food'), VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
+let wide = false, P = [], ID = new Map(), DAY = '', map = null, me = null, cat = LS.get('cat', 'food'), VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
 let fav = LS.get('fav', {}), seen = LS.get('seen', {});
 if (!CAT1[cat]) cat = 'food';
 
@@ -78,10 +78,11 @@ function seenBox() { // 검색창 아래 ~ 판 위 = 실제로 보이는 지도
   const a = j.coordsFromContainerPoint(new P2(0, b)), c = j.coordsFromContainerPoint(new P2(w, t)); return { s: a.getLat(), n: c.getLat(), w: a.getLng(), e: c.getLng() };
 }
 function center() { if (map) { const b = seenBox(); return { y: (b.s + b.n) / 2, x: (b.w + b.e) / 2 }; } return me || { y: 37.5665, x: 126.978 }; }
+let mineD = false;                                      // 거리를 내 위치에서 쟀는지
 function shown() {
   let a = hits();
   if (map && !q && !only && cat !== 'fav') { const b = seenBox(); a = a.filter(p => p.y > b.s && p.y < b.n && p.x > b.w && p.x < b.e); }
-  const o = me && a.length && dist(me, center()) < 60000 ? me : center();
+  mineD = !!me && dist(me, center()) < 60000; const o = mineD ? me : center();
   const k = words()[0], rank = p => { if (!k) return 0; const n = norm(p.n); return n === k ? 0 : n.startsWith(k) ? 1 : n.includes(k) ? 2 : 3; };
   return a.map(p => [dist(o, p), p, rank(p)]).sort((m, n) => m[2] - n[2] || m[0] - n[0]);
 }
@@ -101,13 +102,13 @@ function tagHtml(p, list) {
   return t.length ? `<span class="tags">${t.join('')}</span>` : '';
 }
 function row(d, p) {
-  return `<div class="it"><button type="button" class="go" data-go="${p.id}">${logo(p)}<span class="tx"><b>${esc(p.n)}</b><span>${me ? `<strong>${p.q ? '약 ' : ''}${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${ic(fav[p.id] ? 'starf' : 'star')}</button></div>`;
+  return `<div class="it"><button type="button" class="go" data-go="${p.id}">${logo(p)}<span class="tx"><b>${esc(p.n)}</b><span>${mineD ? `<strong>${p.q ? '약 ' : ''}${km(d)}</strong> · ` : ''}${esc(p.k)} · ${esc(area(p))}</span>${tagHtml(p, true)}</span></button><button type="button" class="star" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}" aria-label="${esc(p.n)} 저장">${ic(fav[p.id] ? 'starf' : 'star')}</button></div>`;
 }
 let last = '';
 function draw(keep) {
   const a = shown(), L = $('#list'); let h = '';
   const name = only ? '이 자리에 있는 곳' : q ? `‘${q}’` : cat === 'fav' ? '저장한 곳' : map ? '이 화면에' : '전국';
-  const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length && me ? ' · 가까운 순' : ''}</small>`;
+  const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length && mineD ? ' · 가까운 순' : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
   if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${X}', ic('close'));
   if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">' + ic('locate') + '내 주변에서 찾기</button>';
@@ -240,7 +241,7 @@ function ask(web) { dlg(`<h2>네이버 지도가 안 열렸나요?</h2><p>폰에
 const MODES = [['foot', 'walk', '걷기'], ['bike', 'bike', '자전거'], ['car', 'taxi', '자동차 · 택시'], ['bus', 'bus', '대중교통']];
 const LINE = { foot: '#1F66D8', bike: '#0E7C4A', car: '#D4502E' };
 let line = [], rt = null, rtAt = 0;
-function clearRoute() { line.forEach(l => l.setMap(null)); line = []; rt = null; }
+function clearRoute() { line.forEach(l => l.setMap(null)); line = []; if (rt) { rt = null; marks(); } }
 const mins = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + '분' : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + m % 60 + '분' : ''}`; };
 const taxi = m => Math.ceil((4800 + Math.max(0, m - 1600) / 131 * 100) / 100) * 100;   // 서울 중형택시 낮 요금: 1.6km 4,800원 + 131m 마다 100원
 function turn(s) { // 갈림길 → [아이콘, 말]
@@ -265,7 +266,7 @@ async function route(k) {
   const p = cur; if (!p) return; if (!me && k !== 'bus') { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
   else if (me && k !== 'bus' && Date.now() - meT > 60000) { await Promise.race([locate(true), new Promise(r => setTimeout(r, 5000))]); if (cur !== p) return; }   // 그새 움직였을 수 있으니
   if (!rt && !(history.state && history.state.r)) history.pushState({ id: p.id, r: 1 }, '', '#' + p.id);   // 뒤로 가기 = 가게 정보로
-  clearRoute(); rt = k; const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
+  clearRoute(); rt = k; marks(); const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
   $('#title').innerHTML = `<button type="button" id="back" data-rtx class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}가게 정보</button>`; show(null); if (k === 'bus') return;
   const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p) return;   // 서버 규칙: 1초에 한 번
   try {
@@ -314,18 +315,78 @@ function setSnap(s) {
 })();
 
 /* ───────── 지도 ───────── */
-const icons = {};
-function icon(p) {
-  const c = p.c, key = c + emo(p); if (icons[key]) return icons[key]; const k = kakao.maps;
-  const v = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="43" viewBox="0 0 36 43" fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="18" cy="40.4" rx="5" ry="1.7" fill="#000" fill-opacity=".22"/><path d="M18 40.2c-.7 0-1.3-.3-1.7-.9C11.200 32.300 3 26.300 3 17.600a15 15 0 1 1 30 0c0 8.700-8.200 14.700-13.300 21.700-.4.6-1 .9-1.700.9Z" fill="${CAT[c].col}" stroke="#fff" stroke-width="1.800"/><g transform="translate(7.900 7.300) scale(.84)" style="color:#fff">${IC[emo(p)]}</g></svg>`;
-  return icons[key] = new k.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v), new k.Size(36, 43), { offset: new k.Point(18, 40) });
+/* ───────── 지도 위 표시 — 멀리서는 동네 이름표(성동구 56) · 가까이서는 가게 핀과 이름 · 자리가 없으면 작은 점 ───────── */
+const CITY = /^(서울|부산|대구|인천|대전|울산|세종|광주)$/;
+function region(p, n) { // n = 1 동 · 2 구/시/군 · 3 시/군 (큰 도시는 하나로) · 4 시/도 → [묶는 열쇠, 보여 줄 이름]
+  if (!p.g) {
+    const [a, b = '', c = ''] = p.a.split(' '), one = a === '세종', gu = /시$/.test(b) && /구$/.test(c) ? c : '', part = one ? a : gu || b, city = CITY.test(a) ? a : a === '전남광주' && /구$/.test(b) ? '광주' : b, dong = (p.d || '').replace(/\d+가$/, '') || part, k = one ? a : a + b + gu;
+    p.g = [[k + dong, dong], [k, part], [a + city, city], [a, a]];
+  }
+  return p.g[n - 1];
+}
+let pool = [], areaC = {}, tier = 0; const SEAT = { 서울: [37.6, 127], 경기: [37.22, 127.5], 인천: [37.42, 126.38], 부산: [35.12, 129.12], 울산: [35.55, 129.3] };   // 전국 화면에서 서로 안 겹치는 자리
+function areas(n) {
+  if (areaC[n]) return areaC[n]; const G = new Map();
+  for (const p of pool) { const [k, t] = region(p, n); let g = G.get(k); if (!g) G.set(k, g = { k: n + k, t, L: [], y: 0, x: 0 }); g.L.push(p); g.y += p.y; g.x += p.x; }
+  for (const g of G.values()) { const c = g.L.length, y = g.y / c, x = g.x / c; let b = 1e9; for (const p of g.L) { const d = (p.y - y) ** 2 + ((p.x - x) * .8) ** 2; if (d < b) { b = d; g.y = p.y; g.x = p.x; } } if (n === 4 && SEAT[g.t]) [g.y, g.x] = SEAT[g.t]; }   // 한가운데에서 가장 가까운 가게 자리 (강 · 산 위에 뜨지 않게)
+  return areaC[n] = [...G.values()].sort((a, b) => b.L.length - a.L.length);
+}
+const TX = document.createElement('canvas').getContext('2d'), textW = (s, f) => { TX.font = f + 'px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif'; return TX.measureText(s).width; };
+function two(s, max) { // 긴 이름은 두 줄로 (띄어쓰기에서 고르게) · 그래도 길면 …
+  const F = '700 12', w = t => textW(t, F), cut = t => { if (w(t) <= max) return t; while (t.length > 2 && w(t + '…') > max) t = t.slice(0, -1); return t.trim() + '…'; }; if (w(s) <= max) return [s];
+  const at = [...s].map((c, i) => c === ' ' ? i : 0).filter(Boolean).map(i => [Math.max(w(s.slice(0, i)), w(s.slice(i + 1))), i]).sort((a, b) => a[0] - b[0])[0];
+  if (at && w(s.slice(0, at[1])) <= max * 1.15) return [cut(s.slice(0, at[1])), cut(s.slice(at[1] + 1))]; let i = s.length; while (i > 2 && w(s.slice(0, i)) > max) i--; return [s.slice(0, i).trim(), cut(s.slice(i).trim())];
+}
+const pinSvg = {};
+function pinOf(p) {
+  const key = p.c + emo(p); return pinSvg[key] = pinSvg[key] || `<svg class="pn" width="36" height="43" viewBox="0 0 36 43" fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="18" cy="40.4" rx="5" ry="1.7" fill="#000" fill-opacity=".22"/><path d="M18 40.2c-.7 0-1.3-.3-1.7-.9C11.200 32.300 3 26.300 3 17.600a15 15 0 1 1 30 0c0 8.700-8.200 14.700-13.300 21.700-.4.6-1 .9-1.700.9Z" fill="${CAT[p.c].col}" stroke="#fff" stroke-width="1.800"/><g transform="translate(7.900 7.300) scale(.84)" style="color:#fff">${IC[emo(p)]}</g></svg>`;
 }
 const same = (a, b) => Math.abs(a.x - b.x) < 3e-5 && Math.abs(a.y - b.y) < 3e-5;
 function group(a) { if (a.length === 1) return openP(a[0].id); if (cur) closeP(); only = a; more = 40; draw(); if (snap === 'peek') setSnap('half'); }
-function pins() { if (!map) return; const a = (only && !q ? P.filter(inCat) : hits()); clu.clear(); clu.addMarkers(a.map(p => p.m || (p.m = mk(p)))); }
-function mk(p) {
-  const k = kakao.maps, m = new k.Marker({ position: new k.LatLng(p.y, p.x), image: icon(p), title: p.n, clickable: true }); m.p = p;
-  k.event.addListener(m, 'click', () => { const h = hits(), g = (only && !q ? P.filter(inCat) : h).filter(x => same(x, p)); group(g.length ? g : [p]); }); return m;
+function pins() { if (!map) return; pool = only && !q ? P.filter(inCat) : hits(); areaC = {}; marks(); }
+const spot = p => p.at || new kakao.maps.LatLng(p.y, p.x), MK = new Map();
+const TIER = l => l <= 6 ? 0 : l === 7 ? 1 : l <= 9 ? 2 : l <= 11 ? 3 : 4;   // 확대 단계 → 가게 · 동 · 구 · 시 · 도
+let laid = 0;
+function marks() {
+  if (!map) return; const M = $('#map'), W = M.offsetWidth, H = M.offsetHeight, j = map.getProjection(), B = map.getBounds(), s = B.getSouthWest(), n = B.getNorthEast(), my = (n.getLat() - s.getLat()) * .15, mx = (n.getLng() - s.getLng()) * .15, S = s.getLat() - my, N = n.getLat() + my, WE = s.getLng() - mx, E = n.getLng() + mx, inn = p => p.y > S && p.y < N && p.x > WE && p.x < E;
+  const h = nav ? nav.h * Math.PI / 180 : 0, co = Math.cos(h), si = Math.sin(h), xy = at => { const c = j.containerPointFromCoords(at), x = c.x - W / 2, y = c.y - H / 2; return h ? [x * co + y * si, y * co - x * si] : [x, y]; }; laid = nav ? nav.h : 0;
+  const out = [], box = [], free = (r, g = 2) => !box.some(b => r[0] < b[2] + g && r[2] > b[0] - g && r[1] < b[3] + g && r[3] > b[1] - g), v = rt ? null : seenBox();
+  let few = 0; if (v) for (const p of pool) if (p.y > v.s && p.y < v.n && p.x > v.w && p.x < v.e && ++few > 14) break;
+  tier = rt || few <= 14 ? 0 : TIER(map.getLevel()); let mine = null; if (me) { const [x, y] = xy(new kakao.maps.LatLng(me.y, me.x)); mine = [x - 11, y - 11, x + 11, y + 11]; }
+  if (!tier) {
+    const rank = p => (p === cur ? 99 : 0) + (fav[p.id] ? 8 : 0) + (seen[p.id] ? 4 : 0) + (p.w ? p.w.gt ? 3 : 1 : 0), G = new Map(), L0 = rt ? [cur] : cur && !pool.includes(cur) ? pool.concat(cur) : pool;
+    for (const p of L0) if (inn(p)) { const k = Math.round(p.y * 2e4) + ':' + Math.round(p.x * 2e4), g = G.get(k); if (g) g.push(p); else G.set(k, [p]); }
+    const A = [...G.values()].map(L => (L.length > 1 && L.sort((a, b) => rank(b) - rank(a)), L)).sort((a, b) => rank(b[0]) - rank(a[0]) || (a[0].id < b[0].id ? -1 : 1)), dots = [];
+    for (const L of A) {
+      const p = L[0], [x, y] = xy(spot(p)), pr = [x - 15, y - 38, x + 15, y], big = p === cur; let t = null, nr;
+      if (!free(pr, 1) && !big) { dots.push([L, p, x, y]); continue; } box.push(pr);
+      if (!big) { t = p.nl = p.nl || two(kname(p) || p.n, 96); if (L.length > 1) t = [t.length > 1 ? t[0].replace(/…?$/, '…') : t[0], `외 ${L.length - 1}곳`]; const w = Math.max(...t.map(i => textW(i, '700 12'))) / 2 + 7; nr = [x - w, y + 2, x + w, y + 7 + 15 * t.length]; if (!free(nr, 1) || mine && nr[0] < mine[2] && nr[2] > mine[0] && nr[1] < mine[3] && nr[3] > mine[1]) t = null; else box.push(nr); }
+      out.push({ k: `p${p.id}|${L.length}|${t ? t.join('/') : ''}`, at: spot(p), z: big ? 6 : 4, y, L, html: pinOf(p) + (t ? `<b class="nm">${t.map(esc).join('<br>')}</b>` : L.length > 1 && !big ? `<b class="nx">${L.length}</b>` : '') });
+    }
+    for (const [L, p, x, y] of dots) if (free([x - 3, y - 3, x + 3, y + 3], 0)) { box.push([x - 6, y - 6, x + 6, y + 6]); out.push({ k: 'd' + p.id, at: spot(p), z: 2, y, L, dot: 1, html: `<i class="dt" style="background:${CAT[p.c].col}"></i>` }); }
+  } else {
+    const far = tier > 2 ? 1 : .55; if (mine) box.push(mine);
+    for (const g of areas(tier)) {
+      if (!inn(g)) continue;
+      if (g.L.length === 1) { const p = g.L[0], [x, y] = xy(spot(p)), r = [x - 15, y - 38, x + 15, y]; if (free(r, 1)) { box.push(r); out.push({ k: 'o' + p.id, at: spot(p), z: 3, y, L: g.L, html: pinOf(p) }); } else if (free([x - 4, y - 4, x + 4, y + 4], 1)) out.push({ k: 'd' + p.id, at: spot(p), z: 2, y, L: g.L, dot: 1, html: `<i class="dt" style="background:${CAT[p.c].col}"></i>` }); continue; }   // 한 곳뿐이면 이름표 대신 그 가게
+      const c = g.L.length.toLocaleString(), at = new kakao.maps.LatLng(g.y, g.x), [x, y] = xy(at), w = (textW(g.t, '700 13.5') + textW(c, '800 12.5') + 36) / 2, h = 15;
+      const o = [[0, 0], [0, -17], [0, 17], [-w * .6, 0], [w * .6, 0], [0, -33], [0, 33], [-w * .8, -24], [w * .8, -24], [-w * .8, 24], [w * .8, 24]].map(i => [i[0] * far, i[1] * far]).find(i => free([x + i[0] - w, y + i[1] - h, x + i[0] + w, y + i[1] + h], 3));
+      if (o) { box.push([x + o[0] - w, y + o[1] - h, x + o[0] + w, y + o[1] + h]); out.push({ k: `a${g.k}|${c}|${o.map(Math.round)}`, at, z: 4, y, L: g.L, g, html: `<span class="ar" style="left:${o[0].toFixed(1)}px;top:${o[1].toFixed(1)}px"><b>${esc(g.t)}</b><i>${c}</i></span>` }); }
+      else if (free([x - 4, y - 4, x + 4, y + 4], 1)) { box.push([x - 6, y - 6, x + 6, y + 6]); out.push({ k: 'e' + g.k, at, z: 2, y, L: g.L, g, dot: 1, html: '<i class="dt ye"></i>' }); }
+    }
+  }
+  const keep = new Set(out.map(o => o.k)); MK.forEach((m, k) => { if (!keep.has(k)) { m.ov.setMap(null); MK.delete(k); } });
+  for (const o of out) { if (MK.has(o.k)) { Object.assign(MK.get(o.k), { L: o.L, g: o.g }); continue; } const el = document.createElement('div'); el.className = 'mk'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = o.html; const ov = new kakao.maps.CustomOverlay({ position: o.at, content: el, xAnchor: 0, yAnchor: 0, zIndex: o.z }); ov.setMap(map); MK.set(o.k, { ov, el, L: o.L, g: o.g, dot: o.dot }); }
+}
+function hitMark(x, y) { // 손가락이 닿은 표시 (표시는 터치를 받지 않아서 그 위에서도 지도를 밀고 확대할 수 있음)
+  let b = null, d = 1e9; MK.forEach(m => { for (const e of m.el.children) { const r = e.getBoundingClientRect(), g = m.dot ? 11 : 4; if (x > r.left - g && x < r.right + g && y > r.top - g && y < r.bottom + g) { const k = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2) + (m.dot ? 6 : 0); if (k < d) { d = k; b = m; } } } }); return b;
+}
+function tapMark(m) {
+  if (!m.g) return group(m.L); if (m.L.length === 1) return openP(m.L[0].id); if (m.L.every(p => same(p, m.L[0]))) return group(m.L);
+  let t = tier - 1; while (t > 0 && new Set(m.L.map(p => region(p, t)[0])).size < 2) t--;   // 더 나뉘는 단계까지 바로 들어감 (가평군 → 읍 · 면)
+  const r = f => { const a = m.L.map(f).sort((a, b) => a - b), c = Math.floor(a.length * .04); return [a[c], a[a.length - 1 - c]]; }, [s, n] = r(p => p.y), [w, e] = r(p => p.x), vw = $('#map').offsetWidth - 80, vh = (WIDE.matches ? innerHeight : innerHeight * .53 - 118) - 60;
+  const need = Math.ceil(Math.log2(Math.max(dist({ y: s, x: w }, { y: s, x: e }) / vw, dist({ y: s, x: w }, { y: n, x: w }) / vh, .02))) + 3, cap = [6, 7, 9, 11][t], lv = Math.max(2, Math.min(need, cap, map.getLevel() - 1));
+  goTo(need > lv ? new kakao.maps.LatLng(m.g.y, m.g.x) : new kakao.maps.LatLng((s + n) / 2, (w + e) / 2), lv);
 }
 function goTo(at, lv) { // 검색창과 아래 판 사이 = 보이는 곳 가운데에 오게
   if (nav) compassOff(); follow = false; locBtn();
@@ -337,14 +398,14 @@ function exact(p) { // 좌표가 대략인 곳은 카카오 지도 위의 핀만
   if (!p.q || !map || !kakao.maps.services) return; const S = kakao.maps.services;
   new S.Geocoder().addressSearch(full(p), (r, ok) => {
     if (ok !== S.Status.OK || !r.length) return; const at = new kakao.maps.LatLng(+r[0].y, +r[0].x);
-    if (p.m) p.m.setPosition(at); if (cur === p) { if (pin) pin.setPosition(at); goTo(at, Math.min(4, map.getLevel())); }
+    p.at = at; marks(); if (cur === p) { if (pin) pin.setPosition(at); goTo(at, Math.min(4, map.getLevel())); }
   });
 }
 function mark(p, move) {
-  if (!map) return; if (pin) { pin.setMap(null); pin = null; } if (!p) return;
+  if (!map) return; if (pin) { pin.setMap(null); pin = null; } if (!p) return marks();
   const k = kakao.maps, at = new k.LatLng(p.y, p.x), el = document.createElement('div'); el.className = 'pin'; el.innerHTML = `<b>${esc(p.n)}</b><i></i>`;
   pin = new k.CustomOverlay({ position: at, content: el, yAnchor: 1.55, zIndex: 9 }); pin.setMap(map);
-  if (move) goTo(at, Math.min(4, map.getLevel())); exact(p);
+  if (move) goTo(at, Math.min(4, map.getLevel())); marks(); exact(p);
 }
 function fit(a) {
   if (nav) compassOff(); follow = false; locBtn();
@@ -354,14 +415,12 @@ function fit(a) {
 function start() {
   const k = kakao.maps, v = LS.get('view', null); map = new k.Map($('#map'), { center: new k.LatLng(v ? v.y : 36.25, v ? v.x : 127.85), level: v ? v.l : 13 });
   map.setMaxLevel(13); map.setCopyrightPosition(k.CopyrightPosition.BOTTOMLEFT, true);
-  const st = (n, f) => ({ width: n + 'px', height: n + 'px', borderRadius: '50%', background: 'rgba(255,200,61,.94)', border: '3px solid #fff', boxShadow: '0 1px 6px rgba(90,60,0,.4)', color: '#3B2F24', textAlign: 'center', lineHeight: (n - 6) + 'px', fontWeight: '700', fontSize: f + 'px', boxSizing: 'border-box' });
-  clu = new k.MarkerClusterer({ map, averageCenter: true, minLevel: 4, gridSize: 58, disableClickZoom: true, calculator: [10, 50, 200], styles: [st(38, 14), st(46, 15), st(54, 16), st(62, 17)] });
-  k.event.addListener(clu, 'clusterclick', c => { const a = c.getMarkers().map(m => m.p); if (a.every(p => same(p, a[0]))) return group(a); map.setLevel(Math.max(1, map.getLevel() - 2), { anchor: c.getCenter() }); });
-  let t; k.event.addListener(map, 'idle', () => { clearTimeout(t); t = setTimeout(() => { const c = map.getCenter(); LS.set('view', { y: +c.getLat().toFixed(5), x: +c.getLng().toFixed(5), l: map.getLevel() }); if (!cur && !only) draw(); }, 120); });
+  let t; k.event.addListener(map, 'idle', () => { $('#map').classList.remove('zm'); marks(); clearTimeout(t); t = setTimeout(() => { const c = map.getCenter(); LS.set('view', { y: +c.getLat().toFixed(5), x: +c.getLng().toFixed(5), l: map.getLevel() }); if (!cur && !only) draw(); }, 120); });
   k.event.addListener(map, 'dragstart', () => { if (follow) { follow = false; locBtn(); } if (only && !cur) { only = null; } });
   let tapT = 0; const calm = () => clearTimeout(tapT);   // 두 번 탭 · 두 손가락 확대는 '지도 누름'이 아님
-  k.event.addListener(map, 'click', () => { calm(); const lv = map.getLevel(); tapT = setTimeout(() => { if (map.getLevel() !== lv) return; if (rt) { if (!WIDE.matches) setSnap(snap === 'peek' ? 'half' : 'peek'); } else if (cur) closeP(); else if (!WIDE.matches) setSnap('peek'); }, 320); });
-  k.event.addListener(map, 'dblclick', calm); k.event.addListener(map, 'zoom_start', calm); k.event.addListener(map, 'dragstart', calm);
+  let px = 0, py = 0, pt = 0; $('#map').addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; }, true);
+  k.event.addListener(map, 'click', () => { calm(); if (Date.now() - pt < 420) return; const h = hitMark(px, py); if (h) { pt = Date.now(); return tapMark(h); } const lv = map.getLevel(); tapT = setTimeout(() => { if (map.getLevel() !== lv) return; if (rt) { if (!WIDE.matches) setSnap(snap === 'peek' ? 'half' : 'peek'); } else if (cur) closeP(); else if (!WIDE.matches) setSnap('peek'); }, 320); });
+  k.event.addListener(map, 'dblclick', calm); k.event.addListener(map, 'zoom_start', () => { calm(); $('#map').classList.add('zm'); }); k.event.addListener(map, 'dragstart', calm);
   k.event.addListener(map, 'zoom_changed', () => setTimeout(() => line.forEach(l => { l.setMap(null); l.setMap(map); }), 60));   // 아이폰: 확대한 뒤 선을 다시 그림
   pins(); if (!v) goTo(map.getCenter());
 }
@@ -410,7 +469,7 @@ function turnLay() { // 돌려도 귀퉁이가 비지 않게 정사각형으로 
   Object.assign(M.style, { left: x - r + 'px', top: y - r + 'px', right: 'auto', bottom: 'auto', width: 2 * r + 'px', height: 2 * r + 'px' }); map.relayout(); map.setCenter(new kakao.maps.LatLng(me.y, me.x));
   const k = M.children[1]; if (k) Object.assign(k.style, { left: r - x + (WIDE.matches ? 400 : 0) + 'px', bottom: r - (bot - y) + 4 + 'px' });
 }
-function spin(h) { if (!nav || h === null) return; const d = ((h - nav.h + 540) % 360) - 180; nav.h += nav.n++ ? d * .22 : d; if (!nav.f) nav.f = requestAnimationFrame(() => { if (!nav) return; nav.f = 0; $('#map').style.setProperty('--hd', nav.h.toFixed(1)); }); }
+function spin(h) { if (!nav || h === null) return; const d = ((h - nav.h + 540) % 360) - 180; nav.h += nav.n++ ? d * .22 : d; if (!nav.f) nav.f = requestAnimationFrame(() => { if (!nav) return; nav.f = 0; $('#map').style.setProperty('--hd', nav.h.toFixed(1)); if (Math.abs(nav.h - laid) > 20) marks(); }); }
 function meAt(c) { me = { y: c.latitude, x: c.longitude }; meT = Date.now(); const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setPosition(at); return at; }
 async function compass() {
   const D = window.DeviceOrientationEvent; if (!D) return toast('이 기기는 방향을 알려 주지 않아요');
@@ -495,12 +554,12 @@ document.addEventListener('visibilitychange', async () => {
   try { const v = ((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/petmap-([\d.]+)/) || [])[1]; if (v && v !== VER && !cur) location.reload(); } catch { }
 });
 
-window.petmap = { links, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
+window.petmap = { links, marks, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
 
 /* ───────── 시작 ───────── */
 function sdk() {
   return new Promise((ok, no) => {
-    if (!window.KAKAO_KEY) return no(new Error('no key')); const s = document.createElement('script'); s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${window.KAKAO_KEY}&libraries=clusterer,services&autoload=false`;
+    if (!window.KAKAO_KEY) return no(new Error('no key')); const s = document.createElement('script'); s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${window.KAKAO_KEY}&libraries=services&autoload=false`;
     s.onload = () => { try { kakao.maps.load(ok); } catch (e) { no(e); } }; s.onerror = () => no(new Error('sdk')); document.head.append(s); setTimeout(() => no(new Error('timeout')), 15000);
   });
 }
