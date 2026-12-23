@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.4.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.4.1', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -108,7 +108,7 @@ let last = '';
 function draw(keep) {
   const a = shown(), L = $('#list'); let h = '';
   const name = only ? '이 자리에 있는 곳' : q ? `‘${q}’` : cat === 'fav' ? '저장한 곳' : map ? '이 화면에' : '전국';
-  const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length && mineD ? ' · 가까운 순' : ''}</small>`;
+  const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length > 1 && mineD ? ' · 가까운 순' : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
   if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${X}', ic('close'));
   if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">' + ic('locate') + '내 주변에서 찾기</button>';
@@ -116,7 +116,7 @@ function draw(keep) {
   if (only) h += '<button type="button" class="move" data-act="all">' + ic('back') + '전체 목록으로</button>';
   if (!a.length) {
     h += cat === 'fav' && !q ? '<div class="msg"><b>아직 저장한 곳이 없어요</b>마음에 드는 곳의 별을 누르면 여기에 모여요.</div>'
-      : q && deepQ !== q ? '<div class="msg"><b>먹는 곳 · 숙소 · 나들이에는 없어요</b>병원 · 약국 · 용품샵에서도 찾아볼까요?<button type="button" class="big" data-act="deep">모든 종류에서 찾기</button></div>'
+      : q && deepQ !== q ? '<div class="msg"><b>이 이름의 가게는 없어요</b>병원 · 약국 · 용품샵까지 다 찾아볼까요?<button type="button" class="big" data-act="deep">모든 종류에서 찾기</button></div>'
       : q ? '<div class="msg"><b>이 이름으로는 못 찾았어요</b>역이나 동네 이름이면 위의 ‘근처로 옮기기’를 눌러 보세요.</div>'
       : '<div class="msg"><b>이 화면에는 없어요</b>지도를 조금 넓혀 보세요.<button type="button" class="big" data-act="near">가장 가까운 곳 보기</button></div>';
   } else {
@@ -332,10 +332,16 @@ function areas(n) {
   return areaC[n] = [...G.values()].sort((a, b) => b.L.length - a.L.length);
 }
 const TX = document.createElement('canvas').getContext('2d'), textW = (s, f) => { TX.font = f + 'px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif'; return TX.measureText(s).width; };
-function two(s, max) { // 긴 이름은 두 줄로 (띄어쓰기에서 고르게) · 그래도 길면 …
+const WORDS = /(?:종합|한방|외과|안과|치과|내과|피부과|전문)?동물(?:종합)?(?:병원|의료|메디컬|의학|클리닉)|(?:애견|강아지|반려견)(?:미용|카페|호텔|유치원|운동장|놀이터|용품)|온누리약국|약국|박물관|미술관|기념관|미용(?:학원|실)|할인매장|테마파크|놀이터|(?:커피)?로스터[스리]|캠핑장|글램핑|펜션|풀빌라|호텔|리조트|카페|베이커리|레스토랑/g;
+function two(s, max) { // 긴 이름은 두 줄로 (띄어쓰기 · 뜻이 나뉘는 곳에서) · 그래도 길면 …
   const F = '700 12', w = t => textW(t, F), cut = t => { if (w(t) <= max) return t; while (t.length > 2 && w(t + '…') > max) t = t.slice(0, -1); return t.trim() + '…'; }; if (w(s) <= max) return [s];
   const at = [...s].map((c, i) => c === ' ' ? i : 0).filter(Boolean).map(i => [Math.max(w(s.slice(0, i)), w(s.slice(i + 1))), i]).sort((a, b) => a[0] - b[0])[0];
-  if (at && w(s.slice(0, at[1])) <= max * 1.15) return [cut(s.slice(0, at[1])), cut(s.slice(at[1] + 1))]; let i = s.length; while (i > 2 && w(s.slice(0, i)) > max) i--; return [s.slice(0, i).trim(), cut(s.slice(i).trim())];
+  const lim = max * 1.15, even = a => { const t = a.map(i => [s.slice(0, i).trim(), s.slice(i).trim()]).map(t => [Math.max(w(t[0]), w(t[1])), t]).filter(t => t[0] <= lim).sort((a, b) => a[0] - b[0])[0]; return t && t[1]; };
+  if (at && at[0] <= lim) return [s.slice(0, at[1]), s.slice(at[1] + 1)];                                                    // 띄어쓰기에서
+  const m = even([...s.matchAll(WORDS)].map(m => m.index).filter(i => i > 1)); if (m) return m;                              // '동물병원' · '카페' 같은 말 앞에서
+  if (at && w(s.slice(0, at[1])) <= lim) return [s.slice(0, at[1]), cut(s.slice(at[1] + 1))];
+  const h = even(Array.from({ length: Math.max(1, s.length - 3) }, (_, i) => i + 2)); if (h) return h;                       // 반으로
+  let i = s.length; while (i > 2 && w(s.slice(0, i)) > max) i--; return [s.slice(0, i).trim(), cut(s.slice(i).trim())];
 }
 const pinSvg = {};
 function pinOf(p) {
@@ -369,8 +375,8 @@ function marks() {
     for (const g of areas(tier)) {
       if (!inn(g)) continue;
       if (g.L.length === 1) { const p = g.L[0], [x, y] = xy(spot(p)), r = [x - 15, y - 38, x + 15, y]; if (free(r, 1)) { box.push(r); out.push({ k: 'o' + p.id, at: spot(p), z: 3, y, L: g.L, html: pinOf(p) }); } else if (free([x - 4, y - 4, x + 4, y + 4], 1)) out.push({ k: 'd' + p.id, at: spot(p), z: 2, y, L: g.L, dot: 1, html: `<i class="dt" style="background:${CAT[p.c].col}"></i>` }); continue; }   // 한 곳뿐이면 이름표 대신 그 가게
-      const c = g.L.length.toLocaleString(), at = new kakao.maps.LatLng(g.y, g.x), [x, y] = xy(at), w = (textW(g.t, '700 13.5') + textW(c, '800 12.5') + 36) / 2, h = 15;
-      const o = [[0, 0], [0, -17], [0, 17], [-w * .6, 0], [w * .6, 0], [0, -33], [0, 33], [-w * .8, -24], [w * .8, -24], [-w * .8, 24], [w * .8, 24]].map(i => [i[0] * far, i[1] * far]).find(i => free([x + i[0] - w, y + i[1] - h, x + i[0] + w, y + i[1] + h], 3));
+      const c = g.L.length.toLocaleString(), at = new kakao.maps.LatLng(g.y, g.x), [x, y] = xy(at), w = (textW(g.t, '700 13.5') + textW(c, '800 12.5') + 36) / 2, h = 15, f = mine && Math.abs(x - (mine[0] + mine[2]) / 2) < w + 16 && Math.abs(y - (mine[1] + mine[3]) / 2) < 34 ? 1 : far;   // 내가 있는 동네는 파란 점을 비켜서라도 이름을 보여 줌
+      const o = [[0, 0], [0, -17], [0, 17], [-w * .6, 0], [w * .6, 0], [0, -33], [0, 33], [-w * .8, -24], [w * .8, -24], [-w * .8, 24], [w * .8, 24]].map(i => [i[0] * f, i[1] * f]).find(i => free([x + i[0] - w, y + i[1] - h, x + i[0] + w, y + i[1] + h], 3));
       if (o) { box.push([x + o[0] - w, y + o[1] - h, x + o[0] + w, y + o[1] + h]); out.push({ k: `a${g.k}|${c}|${o.map(Math.round)}`, at, z: 4, y, L: g.L, g, html: `<span class="ar" style="left:${o[0].toFixed(1)}px;top:${o[1].toFixed(1)}px"><b>${esc(g.t)}</b><i>${c}</i></span>` }); }
       else if (free([x - 4, y - 4, x + 4, y + 4], 1)) { box.push([x - 6, y - 6, x + 6, y + 6]); out.push({ k: 'e' + g.k, at, z: 2, y, L: g.L, g, dot: 1, html: '<i class="dt ye"></i>' }); }
     }
@@ -448,7 +454,7 @@ function locate1(quiet, done) {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
     LS.set('geo', 1); if (P.length && P.every(p => dist(at0, p) > 60000)) { if (!quiet) toast('지금 있는 곳 근처에는 아직 없어요'); return done(); }
     b.classList.add('on'); me = at0; meT = Date.now(); only = null; LS.set('nogeo', 0);
-    if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 3, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
+    if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 8, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
     if (cur && !rt) detail(cur); else if (!cur) draw(); done();
   }, e => {
     b.classList.remove('wait'); done(); if (e.code === 1) LS.set('geo', 0); if (quiet) return;
