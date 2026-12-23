@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.0.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -99,6 +99,7 @@ function tagHtml(p, list) {
     if (p.w.z1) add('', '일부 구역');
   }
   { const f = list && fits(p), o = !list || CARE[p.c] || FLT.has('open') ? openAt(p) : null; if (f && f[0] === 'no') add('no', ic('no') + '크기가 안 맞아요'); if (o) add(o.on ? 'ok' : '', ic('clock') + (o.on ? when(o) : '닫힌 시간')); }
+  { const s = pkTag(pk(p)); if (s) add('pk', ic('park') + esc(s)); }
   return t.length ? `<span class="tags">${t.join('')}</span>` : '';
 }
 const nearby = p => region(p, 2)[1] + (p.d ? ' ' + region(p, 1)[1] : '');   // 목록에서 거리가 나올 때는 짧게 — 성동구 성수동 (좁은 폰에서 동 이름이 안 잘리게)
@@ -144,7 +145,7 @@ function hours(p) { // 공공데이터에 시간이 있으면 보여 주고, 지
 const CARE = { v: p => (/24\s*시/.test(p.n) ? '이름에 24시가 들어간 병원이에요. 밤에는 응급만 보는 곳도 있으니 ' : '진료 시간은 병원마다 달라요. ') + '<b>가기 전에 전화로 확인</b>해 주세요.', r: () => '강아지 약을 파는 약국으로 조사된 곳이에요. 찾는 약이 있는지 <b>전화로 먼저 확인</b>해 주세요.', s: () => '강아지 · 고양이 용품을 파는 가게예요. 강아지랑 같이 들어갈 수 있는지는 가게마다 달라요.', g: () => '예약제인 곳이 많아요. <b>전화로 예약</b>하고 가 주세요.', d: () => '맡기기 전에 <b>예방접종 · 중성화 조건</b>을 전화로 확인해 주세요.', z: () => '24시간 상담하는 곳이 많아요. 먼저 전화해 보세요.' };
 function detail(p) {
   const w = p.w, v = seen[p.id], K = KK.get(p.id), tel = p.t || (K && K.t) || '', T = tel ? `<a href="tel:${esc(tel)}">${esc(tel)}</a>${p.t ? '' : ' <span class="sm">카카오맵</span>'}` : '';
-  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(w && w.d || p.f)], ['주차', w && esc(w.pk)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
+  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(w && w.d || p.f)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
     cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>${ic('dog')} ${esc(w.p)}</p>`, w.st && `<p>${ic('stroller')} <b>개모차나 이동장에 태우면 들어갈 수 있어요</b></p>`, rest(w) && `<p>${ic('collar')} ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
@@ -152,19 +153,51 @@ function detail(p) {
   else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${ic(emo(p))} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}${fitHtml(p)}
   <section class="box"><h3>길찾기</h3>${p.q ? '' : `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}">${ic(m[1])}${m[2]}</button>`).join('')}</div><p class="sm" style="margin:12px 0 7px">네이버 지도 앱으로 안내받기</p>`}${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
+  ${parkHtml(p)}
   <section class="box"><h3>후기 · 별점 · 사진${EAT.includes(p.c) ? ' · 메뉴' : ''}</h3><a class="big" style="margin-top:0" href="${esc(links(p, 'search').web)}" target="_blank" rel="noopener">${ic('camera')} 네이버에서 사진${EAT.includes(p.c) ? ' · 메뉴' : ''} · 후기 보기</a><a class="big w" href="${esc(kurl(p))}" target="_blank" rel="noopener">${ic('star')} 카카오맵에서 ${K && K.no ? '찾아보기' : '후기 · 별점 보기'}</a>${K && K.no ? '<p class="sm" style="margin-top:10px">카카오맵에서 같은 이름을 못 찾았어요. 이름이 바뀌었거나 문을 닫았을 수 있으니 가기 전에 꼭 확인해 주세요.</p>' : ''}</section>
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
   <section class="box"><h3>${CARE[p.c] ? '가기 전에' : '강아지 동반 조건'}</h3>${cond}${w && w.src === 'k' ? `<p class="sm" style="margin-top:8px">${w.day.slice(0, 4)}년 ${+w.day.slice(4, 6)}월에 조사한 자료예요. 예약할 때 강아지랑 간다고 꼭 말해 주세요.</p>` : ''}</section>
   ${shot.get(p.id) ? `<figure class="ph"><img src="${esc(shot.get(p.id))}" alt="내가 넣은 ${esc(p.n)} 사진"><figcaption>내가 넣은 사진 · 이 폰에만 있어요 <button type="button" class="lk" data-act="delpic">지우기</button></figcaption></figure>` : ''}
   ${CARE[p.c] ? '' : `<section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}">${ic(x[0])}${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p><label class="big w" style="margin-top:10px;cursor:pointer">${ic('camera')} ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>`}
   <section class="box"><dl>${dl.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl></section>
-  ${K && K.pk && K.pk.length ? `<section class="box"><h3>${ic('park')} 근처 주차장</h3><ul class="pk">${K.pk.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${esc(x.n)}</b><span>${km(x.d)}</span></a></li>`).join('')}</ul><p class="sm" style="margin-top:8px">가게에서 직선으로 잰 거리예요. 요금 · 시간은 눌러서 카카오맵에서 확인해 주세요.</p></section>` : ''}
   ${ad('detail', 300, 250)}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
   <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
-  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k || K.pk && K.pk.length) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
   ads();
 }
+/* ───────── 주차 — 가게 건물의 주차부터 (park.json · cat 의 10번째 칸: "되는지|칸|무료|요금|자리|출처|때") · 안 되거나 모르는 곳만 근처 주차장 (lot/<타일>.json + 카카오맵) ───────── */
+const PKS = { k: '한국관광공사', v: '한국관광공사 대한민국 구석구석', h: '행정안전부 착한가격업소', c: '한국문화정보원' }, LOT = new Map(); let pkd = null, pkOn = false, near0 = [];
+const pk = p => { if (!p.pv) { const f = (p.pk || '').split('|'), n = (f[1] || '').split('m'); p.pv = { ok: f[0] || '', n: n[0] ? +n[0] : -1, m: +n[1] || 0, free: f[2] || '', fee: f[3] || '', lot: f[4] || '', src: f[5] || '', when: f[6] || '' }; } return p.pv; };
+const pkTag = v => v.ok === 'Y' ? v.free === '무료' ? '주차 무료' : v.free ? v.free.length < 11 ? '주차 ' + v.free : '주차 무료 있음' : v.fee ? '유료 주차' : '주차돼요' : !v.ok && v.n > 9 ? `건물 주차 ${v.n.toLocaleString()}칸` : '';
+function pk2() { return pkd || (pkd = fetch('park.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { for (const id in j) { const p = ID.get(id); if (p) { p.pk = j[id]; p.pv = null; } } pkOn = true; last = ''; if (FLT.has('park') || FLT.has('free')) pins(); if (!cur && !rt) draw(true); }).catch(() => { pkd = null; })); }
+const OPENLOT = /공영|노상|노외|유료|환승|민영|주차타워|파킹|파크인|나이스파크|(KM|케이엠|GS) *파크|카카오 *T|모두의 *주차|타임즈/i, BLDLOT = /빌딩|타워|플라자|프라자|센터|스퀘어|백화점|마트|쇼핑|시장/;   // 카카오맵 주차장 가운데 누구나 대는 곳 · 건물 주차장 (식당 · 아파트 전용은 뺌)
+const tile = p => Math.floor(p.y * 2) + '_' + Math.floor(p.x * 2), at0 = p => p.at ? { y: p.at.getLat(), x: p.at.getLng() } : p;
+function lotGo(p) { const k = tile(at0(p)); if (!LOT.has(k)) LOT.set(k, fetch(`lot/${k}.json`).then(r => r.ok ? r.json() : []).then(j => { LOT.set(k, j); }).catch(() => { LOT.delete(k); })); return Promise.resolve(LOT.get(k)); }
+function lots(p) { // 가까운 순 4곳 — 공공 자료(요금 있음) + 카카오맵(이름 · 거리) · 무료가 하나도 없으면 1km 안의 제일 가까운 무료도
+  const o = at0(p), T = LOT.get(tile(o)), a = Array.isArray(T) && !(p.q && !p.at) ? T.map(r => ({ n: r[0], y: r[1], x: r[2], f: r[3] || 0, t: r[4] || '', two: r[5] || 0, c: r[6] || 0, h: r[7] || '', d: dist(o, { y: r[1], x: r[2] }) })).filter(x => x.d < 1000) : [];
+  for (const g of [1, 2]) { if (g > 1 && a.filter(x => x.d < 700).length > 1) break; for (const k of (KK.get(p.id) || {}).pk || []) if (k.g === g && (g < 2 || a.length < 3) && !a.some(x => dist(x, k) < 45 || dist(x, k) < 160 && alike(x.n, k.n) > .8)) a.push(k); } a.sort((m, n) => m.d - n.d);
+  const L = a.filter(x => x.d < 700).slice(0, 4), f = a.find(x => x.f === 1); if (f && !L.some(x => x.f === 1)) { if (L.length > 3) L.pop(); L.push(f); } return L;
+}
+const foot = d => `걸어서 약 ${Math.max(1, Math.round(d * 1.3 / 67))}분`;
+function parkHtml(p) {
+  const v = pk(p), tel = p.t || (KK.get(p.id) || {}).t || '', call = t => tel ? `<a class="lk" style="margin:0;padding:0" href="tel:${esc(tel)}">${t}</a>` : t, wh = s => s ? ` ${s.slice(0, 4)}년${s[5] ? ` ${+s.slice(5, 7)}월` : ''}` : '', row = (k, t) => t ? `<div><dt>${k}</dt><dd>${t}</dd></div>` : '';
+  const has = v.n > 0 ? `${v.n.toLocaleString()}칸${v.m ? ` (기계식 ${v.m.toLocaleString()}칸)` : ''}` : ''; let h, b, s = '';
+  if (v.ok === 'Y') {
+    h = ['ok', '주차돼요' + (v.free === '무료' ? ' · 무료' : v.free && v.free.length < 11 ? ' · ' + v.free : v.fee && !v.free ? ' · 유료' : '')];
+    b = `<dl>${row('무료', v.free !== '무료' && v.free.length > 10 && esc(v.free))}${row(/^\d+(시간|분)( \d+분)? (무료|지원)$/.test(v.free) ? '그다음' : '요금', v.fee === '유료' ? v.free && v.free !== '무료' && '유료' : esc(v.fee))}${row('자리', [esc(v.lot), has && !/\d+\s*여?\s*대/.test(v.lot) && '건물 ' + has].filter(Boolean).join(' · '))}</dl>` + (v.free || v.fee && v.fee !== '유료' ? '' : `<p class="sm">${v.fee ? '얼마인지는' : '무료인지, 몇 시간까지인지는'} 아직 몰라요. ${call('전화로 물어보면')} 정확해요.</p>`);
+  } else if (v.ok === 'N') { h = ['no', `${/[oh]/.test(p.c) ? '' : '가게에 '}주차장이 없어요`]; b = v.lot ? `<p>${esc(v.lot)}</p>` : ''; }
+  else if (v.n > 0) { h = ['', `건물에 주차 자리 ${has}`]; b = `<p>손님도 댈 수 있는지, 몇 시간 무료인지는 ${call('전화로')} 물어봐 주세요.</p>`; s = '국토교통부 건축물대장 2026년 11월'; }
+  else if (!v.n) { h = ['', '건물에 주차 자리가 없어 보여요']; b = '<p>가게 앞마당이나 따로 빌린 주차장이 있을 수 있어요.</p>'; s = '국토교통부 건축물대장 2026년 11월'; }
+  else { h = ['', pkOn || FAR.includes(p.c) ? '주차 정보를 아직 못 찾았어요' : '주차 정보를 찾는 중이에요…']; b = pkOn || FAR.includes(p.c) ? `<p>가기 전에 ${call('전화로')} 물어봐 주세요.</p>` : ''; }
+  if (v.ok) s = /^http/.test(v.src) ? `<a class="lk" style="margin:0;padding:0" href="${esc(v.src)}" target="_blank" rel="noopener">확인한 글 보기</a>${wh(v.when)}` : esc(PKS[v.src] || v.src.slice(1)) + wh(v.when);
+  const L = near0 = v.ok === 'Y' ? [] : lots(p), won = x => x.f === 1 ? '<em class="f">무료</em>' : x.two ? `<em>2시간 ${x.two.toLocaleString()}원</em>` : x.f === 2 ? '<em>일부 무료</em>' : x.u ? '<em class="u">요금 보기</em>' : '<em>유료</em>';
+  const li = (x, i) => { const t = `<span><b>${esc(x.n)}</b><small>${[foot(x.d) + ' · ' + km(x.d), x.g === 2 && '건물 손님만 될 수 있어요', x.t !== '무료' && x.t !== '유료' && x.t, x.c > 0 && x.c.toLocaleString() + '칸', x.h].filter(Boolean).map(esc).join(' · ')}</small></span>${won(x)}`; return `<li>${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${t}</a>` : `<button type="button" data-lot="${i}">${t}</button>`}</li>`; };
+  return `<section class="box" id="park"><h3>${ic('park')} 주차</h3><p class="pkh ${h[0]}">${h[1]}</p>${b}${L.length ? `<h4>근처 주차장</h4><ul class="lots">${L.map(li).join('')}</ul><p class="sm" style="margin-top:8px">${L.every(x => x.u) ? '누르면 카카오맵에서 요금을 볼 수 있어요.' : '누르면 가는 길이 나와요.'} 거리는 직선으로 잰 거라 조금 더 걸을 수 있어요.</p>` : ''}${s || L.length ? `<p class="sm" style="margin-top:8px">자료: ${[s, L.some(x => !x.u) && '전국주차장정보표준데이터 2026년', L.some(x => x.u) && '카카오맵'].filter(Boolean).join(' · ')} · 바뀔 수 있어요</p>` : ''}</section>`;
+}
+function parkUp(p) { if (cur !== p || rt) return; const e = $('#park'); if (e) e.outerHTML = parkHtml(p); lotPins(near0); }   // 주차 칸만 다시 그림
+let lotPin = [];
+function lotPins(L) { lotPin.forEach(o => o.setMap(null)); lotPin = []; if (!map) return; const K = kakao.maps; for (const x of L) { const e = document.createElement('div'); e.className = 'mk'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<b class="lp${x.f === 1 ? ' f' : ''}">P</b>`; const o = new K.CustomOverlay({ position: new K.LatLng(x.y, x.x), content: e, xAnchor: 0, yAnchor: 0, zIndex: 5 }); o.setMap(map); lotPin.push(o); } }
 /* ───────── 카카오맵 정보 — 가게를 열 때마다 받아서 화면에만 보여 줌 (파일 · 저장소에 남기지 않고, 네이버 링크에도 쓰지 않음) ───────── */
 const KK = new Map();
 const kname = p => p.n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -179,7 +212,7 @@ function kakaoInfo(p) {
   if (!map || !kakao.maps.services || KK.has(p.id)) return;
   const k = kakao.maps, S = k.services, ps = new S.Places(), o = { t: '', k: '', u: '', pk: [] }, at = new k.LatLng(p.y, p.x), R = road(p.a);
   const show = () => { if (cur !== p || rt) return; const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; };
-  const park = where => ps.categorySearch('PK6', (r, ok) => { if (ok === S.Status.OK) { o.pk = r.filter(x => !/전기차|충전/.test(x.category_name + x.place_name)).slice(0, 3).map(x => ({ n: x.place_name, d: +x.distance, u: safe(x.place_url) })).filter(x => x.u); if (o.pk.length) show(); } }, { location: where, radius: 500, sort: S.SortBy.DISTANCE });
+  const park = async where => { await pk2(); if (pk(p).ok === 'Y') return; ps.categorySearch('PK6', (r, ok) => { if (ok === S.Status.OK) { o.pk = r.map(x => ({ n: x.place_name, d: +x.distance, y: +x.y, x: +x.x, u: safe(x.place_url), g: OPENLOT.test(x.place_name + x.category_name) ? 1 : BLDLOT.test(x.place_name) ? 2 : 0 })).filter(x => x.u && x.g); if (o.pk.length) parkUp(p); } }, { location: where, radius: 700, sort: S.SortBy.DISTANCE }); };
   const safe = u => /^https?:\/\/place\.map\.kakao\.com\/\d+$/.test(u) ? u.replace(/^http:/, 'https:') : '';
   KK.set(p.id, o);
   const N = names(p);
@@ -204,7 +237,7 @@ const got = {}; let deepQ = '';                          // 동물병원 · 약�
 function need(c) {
   if (!FAR.includes(c) || got[c]) return got[c] || Promise.resolve();
   return got[c] = fetch(`cat/${c}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
-    VDAY = j.day; for (const [id, n, a, d, y, x, t, o, f] of j.p) { const p = { id, n, a, d, y, x, c, k: CAT[c].n, s: 8, t, o, f, od: o && '202211' }; p.z = norm(n + a + d + p.k); P.push(p); ID.set(id, p); }
+    VDAY = j.day; for (const [id, n, a, d, y, x, t, o, f, v] of j.p) { const p = { id, n, a, d, y, x, c, k: CAT[c].n, s: 8, t, o, f, od: o && '202211', pk: v }; p.z = norm(n + a + d + p.k); P.push(p); ID.set(id, p); }
     last = ''; pins(); if (!cur) draw();
   }).catch(() => { delete got[c]; toast(`${CAT[c].n} 자료를 못 받았어요. 인터넷을 확인해 주세요`); });
 }
@@ -215,19 +248,20 @@ const hand = () => { if (from0) from0.c = null; };
 const listBack = () => { $('#title').innerHTML = `<button type="button" id="back" class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}목록으로</button>`; };
 function openP(id, from) {
   const p = ID.get(id); if (!p) return;
-  const was = cur; if (!was) from0 = { s: snap, y: $('#body').scrollTop, c: map && map.getCenter(), l: map && map.getLevel() }; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full && !rt) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0; quick(); if (from !== 'pop') recent('rec', id, 12); kakaoInfo(p);
+  const was = cur; if (!was) from0 = { s: snap, y: $('#body').scrollTop, c: map && map.getCenter(), l: map && map.getLevel() }; cur = p; detail(p); if (p.w && !p.w.full) more2().then(() => { if (cur === p && p.w.full && !rt) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } }); $('#list').hidden = true; $('#detail').hidden = false; $('#body').scrollTop = 0; quick(); if (from !== 'pop') recent('rec', id, 12); kakaoInfo(p); lotPins(near0); pk2().then(() => { parkUp(p); if (pk(p).ok !== 'Y') lotGo(p).then(() => parkUp(p)); });
   clearRoute(); listBack();
   if (from !== 'pop') history[was ? 'replaceState' : 'pushState']({ id }, '', '#' + id);
   if (!WIDE.matches && snap !== 'half') setSnap('half');
   mark(p, true);
 }
 function closeP(from) { // from = '목록으로' · 뒤로 가기: 보던 목록 · 지도 그대로 (지도를 눌러 닫거나 다른 종류를 고르면 없음)
-  if (!cur) return; const f = from && from0; from0 = null; clearRoute(); cur = null; $('#detail').hidden = true; $('#detail').innerHTML = ''; $('#list').hidden = false; mark(null);
+  if (!cur) return; const f = from && from0; from0 = null; clearRoute(); cur = null; lotPins([]); $('#detail').hidden = true; $('#detail').innerHTML = ''; $('#list').hidden = false; mark(null);
   if (from !== 'pop') { if (history.state && history.state.id) history.go(history.state.r ? -2 : -1); else history.replaceState(null, '', location.pathname); }
   if (f) { if (f.c) { map.setLevel(f.l); map.setCenter(f.c); } if (f.s === 'full' && !WIDE.matches) setSnap('full'); }
   last = ''; draw(true); if (crs) crsLine(); $('#body').scrollTop = f && (f.c || !map) ? f.y : 0;
 }
-addEventListener('popstate', () => { const id = location.hash.slice(1); if (id && ID.has(id)) openP(id, 'pop'); else closeP('pop'); });
+let backY = null;   // 주차장 길에서 돌아오면 보던 주차 칸으로
+addEventListener('popstate', () => { const id = location.hash.slice(1), b = backY; backY = null; if (id && ID.has(id)) { openP(id, 'pop'); if (b) { setSnap(b[1]); $('#body').scrollTop = b[0]; } } else closeP('pop'); });
 
 /* ───────── 네이버로 보내기 (좌표 · 이름은 공공데이터만 씀) ───────── */
 const seek = p => { const g = region(p, 2)[1]; return kname(p) + ' ' + (p.d && (p.c === 'r' || P.some(o => o !== p && o.n === p.n && region(o, 2)[1] === g)) ? p.d : g); };   // 찾을 말 — 동 이름을 넣으면 아파트 광고가 먼저 떠서 구 이름으로 (약국 · 같은 구에 같은 이름이 또 있으면 동으로)
@@ -250,8 +284,8 @@ function ask(web) { dlg(`<h2>네이버 지도가 안 열렸나요?</h2><p>폰에
 /* ───────── 앱 안에서 길찾기 — 걷기 · 자전거 · 자동차는 OpenStreetMap 길찾기 서버(config.js 의 ROUTE), 대중교통은 네이버 지도 ───────── */
 const MODES = [['foot', 'walk', '걷기'], ['bike', 'bike', '자전거'], ['car', 'taxi', '자동차 · 택시'], ['bus', 'bus', '대중교통']];
 const LINE = { foot: '#1F66D8', bike: '#0E7C4A', car: '#D4502E' };
-let line = [], rt = null, rtAt = 0;
-function clearRoute() { line.forEach(l => l.setMap(null)); line = []; if (rt) { rt = null; marks(); } }
+let line = [], rt = null, rtAt = 0, rtTo = null;   // rtTo = 가게 말고 근처 주차장으로 갈 때 그 주차장
+function clearRoute() { line.forEach(l => l.setMap(null)); line = []; if (rt) { rt = null; rtTo = null; marks(); } }
 const mins = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + '분' : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + m % 60 + '분' : ''}`; };
 const taxi = m => Math.ceil((4800 + Math.max(0, m - 1600) / 131 * 100) / 100) * 100;   // 서울 중형택시 낮 요금: 1.6km 4,800원 + 131m 마다 100원
 function turn(s) { // 갈림길 → [아이콘, 말]
@@ -270,22 +304,22 @@ function routeHtml(p, k, r) {
     <section class="box"><ol class="st">${S.map(s => `<li>${ic(s.i)}<span>${s.t}${s.n ? ` <b>${esc(s.n)}</b>` : ''}</span>${s.d > 9 ? `<em>${km(s.d)}</em>` : ''}</li>`).join('')}</ol></section>
     ${k === 'car' ? '' : `<button type="button" class="big" data-act="follow">${ic('compass')} 이 길 따라가기</button>`}<button type="button" class="big w" data-nv="${k === 'car' ? 'car' : k === 'bike' ? 'bicycle' : 'walk'}">네이버 지도로 안내받기</button>`;
   }
-  return `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${esc(area(p))}</p><div style="margin-top:12px">${tab}</div>${b}<p class="sm" style="margin:14px 4px 0">길 자료 © <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">길이 틀렸어요</a><br>길을 찾을 때 출발지와 도착지 좌표를 길찾기 서버로 보내요. 실제 도로 표지를 먼저 봐 주세요.</p></div>`;
+  return `<div class="d"><h2>${esc((rtTo || p).n)}</h2><p class="s">${rtTo ? `${esc(p.n)}까지 ${foot(rtTo.ds)}` : esc(area(p))}</p><div style="margin-top:12px">${tab}</div>${b}<p class="sm" style="margin:14px 4px 0">길 자료 © <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">길이 틀렸어요</a><br>길을 찾을 때 출발지와 도착지 좌표를 길찾기 서버로 보내요. 실제 도로 표지를 먼저 봐 주세요.</p></div>`;
 }
-async function route(k) {
-  const p = cur; if (!p) return; if (!me && k !== 'bus') { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
+async function route(k, lot) {
+  const p = cur; if (!p) return; const to = lot || rt && rtTo || null, g = to || p; if (!me && k !== 'bus') { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
   else if (me && k !== 'bus' && Date.now() - meT > 60000) { await Promise.race([locate(true), new Promise(r => setTimeout(r, 5000))]); if (cur !== p) return; }   // 그새 움직였을 수 있으니
   if (!rt && !(history.state && history.state.r)) history.pushState({ id: p.id, r: 1 }, '', '#' + p.id);   // 뒤로 가기 = 가게 정보로
-  clearRoute(); rt = k; marks(); const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
+  clearRoute(); rt = k; rtTo = to; marks(); lotPins(to ? [to] : []); const show = r => { if (cur === p && rt === k && rtTo === to) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
   $('#title').innerHTML = `<button type="button" id="back" data-rtx class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}가게 정보</button>`; show(null); if (k === 'bus') return;
-  const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p) return;   // 서버 규칙: 1초에 한 번
+  const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p || rtTo !== to) return;   // 서버 규칙: 1초에 한 번
   try {
-    const f = n => n.toFixed(5), j = await (await fetch(`${window.ROUTE || 'https://routing.openstreetmap.de'}/routed-${k}/route/v1/driving/${f(me.x)},${f(me.y)};${f(p.x)},${f(p.y)}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(15000) })).json();
-    if (rt !== k || cur !== p) return; if (j.code !== 'Ok') throw 0; const r = j.routes[0]; if (map) {
+    const f = n => n.toFixed(5), j = await (await fetch(`${window.ROUTE || 'https://routing.openstreetmap.de'}/routed-${k}/route/v1/driving/${f(me.x)},${f(me.y)};${f(g.x)},${f(g.y)}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(15000) })).json();
+    if (rt !== k || cur !== p || rtTo !== to) return; if (j.code !== 'Ok') throw 0; const r = j.routes[0]; if (map) {
       const K = kakao.maps, path = r.geometry.coordinates.map(c => new K.LatLng(c[1], c[0])), mk = (w, c, z) => { const l = new K.Polyline({ path, strokeWeight: w, strokeColor: c, strokeOpacity: 1, zIndex: z }); l.setMap(map); return l; };
       line = [mk(10, '#fff', 1), mk(6, LINE[k], 2)]; if (!WIDE.matches && snap !== 'half') setSnap('half'); const b = new K.LatLngBounds(); path.forEach(x => b.extend(x)); if (nav) compassOff(); follow = false; locBtn(); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40);
     } show(r);
-  } catch { if (rt === k && cur === p) show('x'); }
+  } catch { if (rt === k && cur === p && rtTo === to) show('x'); }
 }
 
 /* ───────── 아래 판 ───────── */
@@ -444,7 +478,7 @@ function exact(p) { // 좌표가 대략인 곳은 카카오 지도 위의 핀만
   if (!p.q || !map || !kakao.maps.services) return; const S = kakao.maps.services;
   new S.Geocoder().addressSearch(full(p), (r, ok) => {
     if (ok !== S.Status.OK || !r.length) return; const at = new kakao.maps.LatLng(+r[0].y, +r[0].x);
-    p.at = at; marks(); if (cur === p) { if (pin) pin.setPosition(at); goTo(at, Math.min(4, map.getLevel())); }
+    p.at = at; marks(); if (cur === p) { if (pk(p).ok !== 'Y') lotGo(p).then(() => parkUp(p)); if (pin) pin.setPosition(at); goTo(at, Math.min(4, map.getLevel())); }
   });
 }
 function mark(p, move) {
@@ -560,7 +594,7 @@ function dlg(h, c) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); d.classNa
 const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
-<h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>지도 · 전화 · 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
+<h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
 <h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
@@ -589,7 +623,8 @@ $('#body').onclick = async e => {
   if (d.go) return openP(d.go);
   if (d.fav) { if (fav[d.fav]) delete fav[d.fav]; else fav[d.fav] = 1; LS.set('fav', fav); const on = !!fav[d.fav]; b.setAttribute('aria-pressed', on); b.innerHTML = ic(on ? 'starf' : 'star') + (b.classList.contains('star') ? '' : on ? ' 저장됨' : ' 저장'); last = ''; if (cat === 'fav') { pins(); if (!cur) draw(true); } return toast(on ? '저장했어요' : '저장을 지웠어요'); }
   if (d.rt) return route(d.rt);
-  if (d.nv) return naver(cur, d.nv);
+  if (d.nv) return naver(rt && rtTo || cur, d.nv);
+  if (d.lot) { const x = near0[d.lot]; if (!x) return; backY = [$('#body').scrollTop, snap]; return route('car', { ...cur, n: x.n, y: x.y, x: x.x, ds: x.d, f: x.f, q: 0, at: null, c: 'r' }); }
   if (d.vi) { const o = seen[cur.id]; if (o && o.r === d.vi) delete seen[cur.id]; else seen[cur.id] = { r: d.vi, t: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), m: o ? o.m : '' }; LS.set('seen', seen); const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; last = ''; return; }
   switch (d.act) {
     case 'deep': { const s = q; b.disabled = true; await Promise.all([...FAR].map(need)); if (q !== s) return; deepQ = q; last = ''; pins(); draw(); const a = hits(); if (a.length) fit(a.slice(0, 60)); return; }
@@ -603,7 +638,7 @@ $('#body').onclick = async e => {
     case 'all': out(); pins(); return draw();
     case 'near': { const c = me || center(), a = hits().map(p => [dist(c, p), p]).sort((m, n) => m[0] - n[0]); if (a.length) { fit(a.slice(0, 1).map(x => x[1])); openP(a[0][1].id); from0 = null; } return; }
     case 'copy': try { await navigator.clipboard.writeText(cur.a + (cur.l ? ' ' + cur.l : '')); toast('주소를 복사했어요'); } catch { toast(cur.a); } return;
-    case 'share': { const s = { title: cur.n, text: `${cur.n} — 강아지랑 갈 수 있는 ${CAT[cur.c].n}\n${cur.a}`, url: url(cur) }; if (navigator.share) { try { await navigator.share(s); } catch { } } else { try { await navigator.clipboard.writeText(s.text + '\n' + s.url); toast('링크를 복사했어요'); } catch { toast(s.url); } } }
+    case 'share': { const s = { title: cur.n, text: `${cur.n} — 강아지랑 갈 수 있는 ${CAT[cur.c].n}\n${cur.a}${pk(cur).ok === 'Y' ? '\n' + pkTag(pk(cur)) : ''}`, url: url(cur) }; if (navigator.share) { try { await navigator.share(s); } catch { } } else { try { await navigator.clipboard.writeText(s.text + '\n' + s.url); toast('링크를 복사했어요'); } catch { toast(s.url); } } }
   }
 };
 $('#body').addEventListener('change', e => {
@@ -680,15 +715,16 @@ const FL = {
   open: { i: 'clock', n: () => '지금 열려 있을 곳만', s: () => '영업시간을 아는 곳 가운데', on: () => true, ok: (p, d) => { const o = openAt(p, d); return !!o && !!o.on; } },
   in: { i: 'house', n: () => '야외만 되는 곳 빼기', s: () => '안에도 들어가는 곳만', on: p => !CARE[p.c], ok: p => !(p.w && /야외만/.test(p.w.z || '')) },
   cart: { i: 'stroller', n: () => '개모차 없으면 안 되는 곳 빼기', s: () => '걸어서 들어가는 곳만', on: p => !CARE[p.c], ok: p => !(p.w && p.w.st) },
-  park: { i: 'park', n: () => '주차 되는 곳만', s: () => '주차된다고 적힌 곳', on: p => !CARE[p.c], ok: p => !!(p.w && /가능|있음/.test(p.w.pk || '') && !/불가/.test(p.w.pk)) },
+  park: { i: 'park', n: () => '주차 되는 곳만', s: () => '주차된다고 확인된 곳', on: () => true, ok: p => pk(p).ok === 'Y' },
+  free: { i: 'park', n: () => '주차 무료인 곳만', s: () => '무료거나 몇 시간은 무료인 곳', on: p => !CARE[p.c], ok: p => /무료|지원/.test(pk(p).free) },
   reg: { i: 'check', n: () => '식약처에 등록한 곳만', s: () => '사장님이 직접 등록한 가게', on: p => EAT.includes(p.c), ok: p => !!(p.s & 1) }
 };
-const fk = () => FAR.includes(cat) ? ['open'] : ['dog', 'open', 'in', 'cart', 'park', ...(cat === 'h' || cat[0] === 'o' ? [] : ['reg'])], fn = () => fk().filter(k => FLT.has(k)).length;
+const fk = () => FAR.includes(cat) ? ['open', 'park'] : ['dog', 'open', 'in', 'cart', 'park', 'free', ...(cat === 'h' || cat[0] === 'o' ? [] : ['reg'])], fn = () => fk().filter(k => FLT.has(k)).length;
 const fl = () => { const K = [...FLT]; if (!K.length) return null; const d = new Date(); return p => K.every(k => !FL[k].on(p) || FL[k].ok(p, d)); };
 const FLTUI = () => `<h2>조건 고르기</h2>${fk().map(k => `<button type="button" class="sw" role="switch" aria-checked="${FLT.has(k)}" data-do="flt" data-v="${k}">${ic(FL[k].i)}<span><b>${esc(FL[k].n())}</b><small>${esc(FL[k].s())}</small></span><i></i></button>`).join('')}`;
 async function setFlt(k) {
   if (k === 'dog' && !(my && (my.kg || my.cart !== undefined))) { afterDog = () => { FLT.add('dog'); reFlt(); dlg(FLTUI(), 'f'); reFlt(); }; return dlg(DOGF(), 'f'); }
-  FLT.has(k) ? FLT.delete(k) : FLT.add(k); if (/open|park/.test(k) && FLT.has(k) && !FAR.includes(cat)) await more2(); reFlt(); const b = $(`#dlgbody [data-v=${k}]`); if (b) b.setAttribute('aria-checked', FLT.has(k));
+  FLT.has(k) ? FLT.delete(k) : FLT.add(k); if (k === 'open' && FLT.has(k) && !FAR.includes(cat)) await more2(); if (/park|free/.test(k) && FLT.has(k)) await pk2(); reFlt(); const b = $(`#dlgbody [data-v=${k}]`); if (b) b.setAttribute('aria-checked', FLT.has(k));
 }
 function reFlt() { LS.set('flt', [...FLT]); more = 40; last = ''; chips(); pins(); if (!cur) draw(); if ($('#dlg').open && $('#dlgbody .sw')) $('#dlgx').textContent = `${shown().length.toLocaleString()}곳 보기`; }
 async function night() { // 지금 여는 병원 — 이 화면에 없으면 가까운 다섯 곳이 보이게 지도를 옮김
@@ -833,7 +869,7 @@ $('#q').addEventListener('blur', () => setTimeout(() => { if (!q && !cur && last
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (wk) awake(1); weather(); if (FLT.has('open') && !cur) reFlt(); } });
 addEventListener('offline', () => toast('인터넷이 끊겼어요. 목록은 그대로 볼 수 있어요'));
 
-window.petmap = { links, marks, openAt, week, fits, course, hits, get crs() { return crs; }, get my() { return my; }, get mk() { return MK; }, get pool() { return pool; }, get seen() { return seenBox(); }, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
+window.petmap = { pk, lots, links, marks, openAt, week, fits, course, hits, get crs() { return crs; }, get my() { return my; }, get mk() { return MK; }, get pool() { return pool; }, get seen() { return seenBox(); }, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
 
 /* ───────── 시작 ───────── */
 function sdk() {
@@ -857,7 +893,7 @@ addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(
   const id = location.hash.slice(1); if (id && ID.has(id)) { history.replaceState(null, '', location.pathname); openP(id); from0 = null; } else if (/^c=/.test(id)) { history.replaceState(null, '', location.pathname); course(id.slice(2)); } else draw();
   await Promise.race([photos(), new Promise(r => setTimeout(r, 1500))]);
   const go = new URLSearchParams(location.search).get('go'); if (go) { history.replaceState(null, '', location.pathname); if (/^(dog|pass|night|walkui|course|bak)$/.test(go)) DO[go](); else if (CAT1[go]) { pick(go); if (!me) locate(false); } } if (wk) { walkOn(); wkDraw(); quick(); }
-  setTimeout(() => { more2(); late(); }, 1500);
+  if (FLT.has('park') || FLT.has('free')) pk2(); setTimeout(() => { pk2(); more2(); late(); }, 1500);
   try { const s = await navigator.permissions.query({ name: 'geolocation' }); if (s.state === 'granted') locate(true); } catch { }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
