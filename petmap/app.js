@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.2.3', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.2.4', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -234,7 +234,7 @@ function naver(p, how) {
 }
 function ask(web) { dlg(`<h2>네이버 지도가 안 열렸나요?</h2><p>폰에 네이버 지도 앱이 없으면 길찾기가 안 열려요.</p><a class="big" href="https://apps.apple.com/kr/app/id311867728" target="_blank" rel="noopener">네이버 지도 앱 받기</a><a class="big w" href="${esc(web)}" target="_blank" rel="noopener">웹에서 보기</a>`); }
 
-/* ───────── 앱 안에서 길찾기 — 걷기 · 자전거 · 자동차는 OpenStreetMap 길찾기 서버(config.js 의 ROUTE), 대중교통은 카카오맵 ───────── */
+/* ───────── 앱 안에서 길찾기 — 걷기 · 자전거 · 자동차는 OpenStreetMap 길찾기 서버(config.js 의 ROUTE), 대중교통은 네이버 지도 ───────── */
 const MODES = [['foot', 'walk', '걷기'], ['bike', 'bike', '자전거'], ['car', 'taxi', '자동차 · 택시'], ['bus', 'bus', '대중교통']];
 const LINE = { foot: '#1F66D8', bike: '#0E7C4A', car: '#D4502E' };
 let line = [], rt = null, rtAt = 0;
@@ -248,7 +248,7 @@ function turn(s) { // 갈림길 → [아이콘, 말]
 }
 function routeHtml(p, k, r) {
   const tab = `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}" aria-pressed="${m[0] === k}">${ic(m[1])}${m[2]}</button>`).join('')}</div>`; let b;
-  if (k === 'bus') b = `<section class="box"><h3>버스 · 지하철</h3><p>지금 시간에 맞는 버스 · 지하철은 카카오맵 길찾기에서 보여 줘요. 출발지와 도착지를 넣어 둘게요.</p><a class="big" href="https://map.kakao.com/link/by/traffic/${encodeURIComponent('내 위치')},${me.y},${me.x}/${encodeURIComponent(p.n.replace(/[,/]/g, ' '))},${p.y},${p.x}" target="_blank" rel="noopener">${ic('bus')} 대중교통 길 보기</a></section>`;
+  if (k === 'bus') b = `<section class="box"><h3>버스 · 지하철</h3><p>지금 시간에 맞는 버스 · 지하철은 네이버 지도가 가장 정확해요. 도착지를 넣어서 열어 드릴게요.</p><button type="button" class="big" data-nv="public">${ic('bus')} 대중교통 길 보기</button></section>`;
   else if (!r) b = '<div class="msg"><b>길을 찾는 중이에요…</b></div>';
   else if (r === 'x') b = '<div class="msg"><b>길을 못 찾았어요</b>걸어서 가기에 너무 멀거나 잠깐 연결이 안 되는 걸 수 있어요.<button type="button" class="big w" data-nv="' + (k === 'car' ? 'car' : 'walk') + '">네이버 지도로 찾기</button></div>';
   else {
@@ -260,7 +260,7 @@ function routeHtml(p, k, r) {
   return `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${esc(area(p))}</p><div style="margin-top:12px">${tab}</div>${b}<p class="sm" style="margin:14px 4px 0">길 자료 © <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">길이 틀렸어요</a><br>길을 찾을 때 출발지와 도착지 좌표를 길찾기 서버로 보내요. 실제 도로 표지를 먼저 봐 주세요.</p></div>`;
 }
 async function route(k) {
-  const p = cur; if (!p) return; if (!me) { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
+  const p = cur; if (!p) return; if (!me && k !== 'bus') { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
   clearRoute(); rt = k; const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
   $('#title').innerHTML = `<button type="button" id="back" data-rtx class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}가게 정보</button>`; show(null); if (k === 'bus') return;
   const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p) return;   // 서버 규칙: 1초에 한 번
@@ -353,7 +353,10 @@ function start() {
   k.event.addListener(clu, 'clusterclick', c => { const a = c.getMarkers().map(m => m.p); if (a.every(p => same(p, a[0]))) return group(a); map.setLevel(Math.max(1, map.getLevel() - 2), { anchor: c.getCenter() }); });
   let t; k.event.addListener(map, 'idle', () => { clearTimeout(t); t = setTimeout(() => { const c = map.getCenter(); LS.set('view', { y: +c.getLat().toFixed(5), x: +c.getLng().toFixed(5), l: map.getLevel() }); if (!cur && !only) draw(); }, 120); });
   k.event.addListener(map, 'dragstart', () => { if (only && !cur) { only = null; } });
-  k.event.addListener(map, 'click', () => { if (cur) closeP(); else if (!WIDE.matches) setSnap('peek'); });
+  let tapT = 0; const calm = () => clearTimeout(tapT);   // 두 번 탭 · 두 손가락 확대는 '지도 누름'이 아님
+  k.event.addListener(map, 'click', () => { calm(); const lv = map.getLevel(); tapT = setTimeout(() => { if (map.getLevel() !== lv) return; if (rt) { if (!WIDE.matches) setSnap(snap === 'peek' ? 'half' : 'peek'); } else if (cur) closeP(); else if (!WIDE.matches) setSnap('peek'); }, 320); });
+  k.event.addListener(map, 'dblclick', calm); k.event.addListener(map, 'zoom_start', calm); k.event.addListener(map, 'dragstart', calm);
+  k.event.addListener(map, 'zoom_changed', () => setTimeout(() => line.forEach(l => { l.setMap(null); l.setMap(map); }), 60));   // 아이폰: 확대한 뒤 선을 다시 그림
   pins(); if (!v) goTo(map.getCenter());
 }
 function place() {
@@ -372,10 +375,11 @@ async function locate(quiet) {
   if (PLAY && !quiet && !LS.get('geo', 0)) await askPlay();
   return new Promise(done => locate1(quiet, done));
 }
+const FAKE = location.hostname === 'localhost' && /[?&]me=([\d.]+),([\d.]+)/.exec(location.search);   // 시험용: localhost 에서 ?me=37.5,127.0
 function locate1(quiet, done) {
   if (!navigator.geolocation) { if (!quiet) toast('이 기기에서는 위치를 쓸 수 없어요'); return done(); }
   const b = $('#locate'); b.classList.add('wait');
-  navigator.geolocation.getCurrentPosition(r => {
+  (FAKE ? f => f({ coords: { latitude: +FAKE[1], longitude: +FAKE[2] } }) : (...a) => navigator.geolocation.getCurrentPosition(...a))(r => {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
     LS.set('geo', 1); if (P.length && P.every(p => dist(at0, p) > 60000)) { if (!quiet) toast('지금 있는 곳 근처에는 아직 없어요'); return done(); }
     b.classList.add('on'); me = at0; only = null; LS.set('nogeo', 0);
