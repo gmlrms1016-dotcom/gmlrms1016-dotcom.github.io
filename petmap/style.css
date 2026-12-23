@@ -30,7 +30,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 
 #locate{position:fixed;z-index:4;right:14px;bottom:calc(var(--vis) + 14px);width:48px;height:48px;border-radius:50%;background:var(--card);box-shadow:0 2px 10px rgba(var(--sh),.25);display:grid;place-items:center;font-size:21px;line-height:1;transition:bottom .28s cubic-bezier(.2,.8,.2,1)}
 #locate.on{color:var(--blue)}
-#locate span{display:grid}#locate.wait span{animation:sp 1s linear infinite}
+#locate span{display:grid}#locate.turn{background:var(--yel);color:var(--on)}#locate.wait span{animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 #sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;height:calc(100% - var(--st) - 114px);background:var(--ivory);border-radius:20px 20px 0 0;box-shadow:0 -3px 18px rgba(var(--sh),.2);transform:translateY(var(--off));transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;will-change:transform}
@@ -82,6 +82,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .rt{min-height:64px;padding:6px 2px;border-radius:14px;background:var(--yel2);font-weight:700;font-size:13px;line-height:1.2;letter-spacing:-.3px}.rt .ic{display:block;width:26px;height:26px;margin:0 auto 3px}.rt[aria-pressed=true]{background:var(--yel);color:var(--on)}
+.rt,.nv,.vi{word-break:keep-all}@media (max-width:365px){.rt{font-size:11.5px;letter-spacing:-.8px;padding:6px 0}.row4{gap:5px}}
 .sum .t{font-size:15px}.sum .t b{font-size:27px;letter-spacing:-.6px}.sum .t span{font-size:17px;color:var(--sub);margin-left:4px}.taxi{margin-top:10px!important;padding-top:10px;border-top:1px solid var(--line);font-size:16px!important}
 .st{list-style:none;margin:0!important;padding:0!important}.st li{display:flex;align-items:center;gap:10px;min-height:42px;font-size:15px}.st li+li{margin:0!important;border-top:1px solid var(--line)}.st .ic{width:22px;height:22px;color:var(--sub)}.st span{flex:1;min-width:0}.st em{font-style:normal;color:var(--sub);font-size:14px}
 .ad{display:grid;place-items:center;width:100%;margin:12px auto 8px;overflow:hidden;color:var(--sub);font-size:13px}div.ad[style*="max-width"]{border:1.5px dashed var(--line);border-radius:12px}
@@ -106,7 +107,13 @@ dd a,.lk{color:var(--link);font-weight:600;text-decoration:none}
 .pin{position:relative;transform:translateY(-4px);display:flex;flex-direction:column;align-items:center;pointer-events:none}
 .pin b{max-width:190px;padding:7px 11px;border-radius:13px;background:var(--pin);color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .pin i{width:0;height:0;border:7px solid transparent;border-top-color:var(--pin);border-bottom:0}
-.me{width:20px;height:20px;border-radius:50%;background:#1F66D8;border:3px solid #fff;box-shadow:0 0 0 8px rgba(31,102,216,.2),0 1px 4px rgba(0,0,0,.4)}
+/* 나침반 모드: 지도 층만 돌리고 핀 · 이름 · 묶음 숫자는 바로 세움 */
+#map.turn>div:first-child{transform:rotate(calc(var(--hd)*-1deg));will-change:transform}
+#map.turn img[src^="data:image/svg"]{transform:rotate(calc(var(--hd)*1deg));transform-origin:18px 40px}
+#map.turn div[style*="border-radius: 50%"]{transform:rotate(calc(var(--hd)*1deg))}
+#map.turn .pin{transform:rotate(calc(var(--hd)*1deg)) translateY(-4px);transform-origin:50% 155%}
+#map.turn .me::before{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-46px 0 0 -22px;border:22px solid transparent;border-top:46px solid rgba(31,102,216,.34);border-bottom:0;transform-origin:50% 100%;transform:rotate(calc(var(--hd)*1deg))}
+.me{width:20px;height:20px;border-radius:50%;background:#1F66D8;position:relative;border:3px solid #fff;box-shadow:0 0 0 8px rgba(31,102,216,.2),0 1px 4px rgba(0,0,0,.4)}
 
 #toast{position:fixed;z-index:20;left:50%;bottom:calc(var(--sb) + 26px);transform:translate(-50%,20px);width:max-content;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:14px;background:var(--toast);color:var(--toastx);font-size:14.5px;opacity:0;pointer-events:none;transition:.22s}
 #toast.on{opacity:1;transform:translate(-50%,0)}

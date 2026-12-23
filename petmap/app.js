@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.2.4', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.3.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -73,6 +73,7 @@ function hits() {
   wide = !a.length && all.length > 0; return wide ? all : a; // 고른 종류에 없으면 전체에서
 }
 function seenBox() { // 검색창 아래 ~ 판 위 = 실제로 보이는 지도
+  if (nav) { const m = $('#map').offsetWidth / 2, R = Math.min(m, 210), J = map.getProjection(), P1 = kakao.maps.Point, p = J.coordsFromContainerPoint(new P1(m - R, m + R)), q1 = J.coordsFromContainerPoint(new P1(m + R, m - R)); return { s: p.getLat(), n: q1.getLat(), w: p.getLng(), e: q1.getLng() }; }   // 나침반 모드: 나를 가운데로 한 네모
   const w = $('#map').offsetWidth, h = $('#map').offsetHeight, t = WIDE.matches ? 0 : 60, b = WIDE.matches ? h : Math.min(h, innerHeight - (sheet.offsetHeight - (snap === 'full' ? snaps().half : snaps()[snap]))), P2 = kakao.maps.Point, j = map.getProjection();
   const a = j.coordsFromContainerPoint(new P2(0, b)), c = j.coordsFromContainerPoint(new P2(w, t)); return { s: a.getLat(), n: c.getLat(), w: a.getLng(), e: c.getLng() };
 }
@@ -144,7 +145,7 @@ function detail(p) {
   else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${ic(emo(p))} ${esc(p.k)} · ${me ? km(dist(me, p)) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}
   <section class="box"><h3>길찾기</h3>${p.q ? '' : `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}">${ic(m[1])}${m[2]}</button>`).join('')}</div><p class="sm" style="margin:12px 0 7px">네이버 지도 앱으로 안내받기</p>`}${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
-  <section class="box"><h3>후기 · 별점 · 사진${EAT.includes(p.c) ? ' · 메뉴' : ''}</h3><a class="big" style="margin-top:0" href="${esc(kurl(p))}" target="_blank" rel="noopener">${ic('star')} 카카오맵에서 후기 · 별점 보기</a><button type="button" class="big w" data-nv="search">${ic('camera')} 네이버에서 사진${EAT.includes(p.c) ? ' · 메뉴' : ''} 보기</button></section>
+  <section class="box"><h3>후기 · 별점 · 사진${EAT.includes(p.c) ? ' · 메뉴' : ''}</h3><a class="big" style="margin-top:0" href="${esc(kurl(p))}" target="_blank" rel="noopener">${ic('star')} 카카오맵에서 ${K && K.no ? '찾아보기' : '후기 · 별점 보기'}</a><button type="button" class="big w" data-nv="search">${ic('camera')} 네이버에서 사진${EAT.includes(p.c) ? ' · 메뉴' : ''} 보기</button>${K && K.no ? '<p class="sm" style="margin-top:10px">카카오맵에서 같은 이름을 못 찾았어요. 이름이 바뀌었거나 문을 닫았을 수 있으니 가기 전에 꼭 확인해 주세요.</p>' : ''}</section>
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
   <section class="box"><h3>${CARE[p.c] ? '가기 전에' : '강아지 동반 조건'}</h3>${cond}${w && w.src === 'k' ? `<p class="sm" style="margin-top:8px">${w.day.slice(0, 4)}년 ${+w.day.slice(4, 6)}월에 조사한 자료예요. 예약할 때 강아지랑 간다고 꼭 말해 주세요.</p>` : ''}</section>
   ${shot.get(p.id) ? `<figure class="ph"><img src="${esc(shot.get(p.id))}" alt="내가 넣은 ${esc(p.n)} 사진"><figcaption>내가 넣은 사진 · 이 폰에만 있어요 <button type="button" class="lk" data-act="delpic">지우기</button></figcaption></figure>` : ''}
@@ -178,6 +179,7 @@ function kakaoInfo(p) {
   const find = i => ps.keywordSearch(N[i], (r, ok) => {
     const b = ok !== S.Status.OK ? null : r.filter(x => x.category_group_code !== 'PK6').map(x => { const n = Math.max(...N.map(t => alike(x.place_name, t))), same = R && road(x.road_address_name) === R, d = +x.distance; return { x, s: n + (same ? .6 : 0) - (p.q ? 0 : d / 1000), good: n >= .9 && (same || p.q || d < 150) || n >= .5 && (same || !p.q && d < 40) }; }).filter(x => x.good).sort((m, n) => n.s - m.s)[0];
     if (!b && i + 1 < N.length) return find(i + 1);
+    if (!b && (ok === S.Status.OK || ok === S.Status.ZERO_RESULT)) { o.no = 1; show(); }
     if (b) { o.t = b.x.phone || ''; o.k = b.x.category_name.replace(/ > /g, ' › '); o.u = safe(b.x.place_url); show(); }
     if (!p.q) park(at); else if (b) park(new k.LatLng(+b.x.y, +b.x.x));
   }, { location: at, radius: p.q ? 3000 : 400 });
@@ -212,7 +214,7 @@ function openP(id, from) {
 }
 function closeP(from) {
   if (!cur) return; clearRoute(); cur = null; $('#detail').hidden = true; $('#detail').innerHTML = ''; $('#list').hidden = false; mark(null);
-  if (from !== 'pop') { if (history.state && history.state.id) history.back(); else history.replaceState(null, '', location.pathname); }
+  if (from !== 'pop') { if (history.state && history.state.id) history.go(history.state.r ? -2 : -1); else history.replaceState(null, '', location.pathname); }
   last = ''; draw(true);
 }
 addEventListener('popstate', () => { const id = location.hash.slice(1); if (id && ID.has(id)) openP(id, 'pop'); else closeP('pop'); });
@@ -248,19 +250,21 @@ function turn(s) { // 갈림길 → [아이콘, 말]
 }
 function routeHtml(p, k, r) {
   const tab = `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}" aria-pressed="${m[0] === k}">${ic(m[1])}${m[2]}</button>`).join('')}</div>`; let b;
-  if (k === 'bus') b = `<section class="box"><h3>버스 · 지하철</h3><p>지금 시간에 맞는 버스 · 지하철은 네이버 지도가 가장 정확해요. 도착지를 넣어서 열어 드릴게요.</p><button type="button" class="big" data-nv="public">${ic('bus')} 대중교통 길 보기</button></section>`;
+  if (k === 'bus') b = `<section class="box"><h3>버스 · 지하철</h3><p>지금 시간에 맞는 버스 · 지하철은 네이버 지도에서 보여 줘요. 도착지를 넣어서 열어 드릴게요.</p><button type="button" class="big" data-nv="public">${ic('bus')} 대중교통 길 보기</button></section>`;
   else if (!r) b = '<div class="msg"><b>길을 찾는 중이에요…</b></div>';
   else if (r === 'x') b = '<div class="msg"><b>길을 못 찾았어요</b>걸어서 가기에 너무 멀거나 잠깐 연결이 안 되는 걸 수 있어요.<button type="button" class="big w" data-nv="' + (k === 'car' ? 'car' : 'walk') + '">네이버 지도로 찾기</button></div>';
   else {
     const at = new Date(Date.now() + r.duration * 1000), S = []; for (const s of r.legs[0].steps) { const t = turn(s), z = S[S.length - 1]; if (z && t[1] === '그대로 직진') { z.d += s.distance; continue; } S.push({ i: t[0], t: t[1], n: s.name, d: s.distance }); }
     b = `<section class="box sum"><p class="t"><b>${mins(r.duration)}</b> <span>${km(r.distance)}</span></p><p class="sm">${at.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 도착${k === 'car' ? ' · 막히지 않을 때' : ''}</p>${k === 'car' ? `<p class="taxi">${ic('taxi')} 택시 약 <b>${taxi(r.distance).toLocaleString()}원</b></p><p class="sm">서울 낮 요금으로 계산했어요. 막히거나 밤이면 더 나오고, 지역마다 달라요.</p>` : ''}</section>${ad('route', 320, 50)}
     <section class="box"><ol class="st">${S.map(s => `<li>${ic(s.i)}<span>${s.t}${s.n ? ` <b>${esc(s.n)}</b>` : ''}</span>${s.d > 9 ? `<em>${km(s.d)}</em>` : ''}</li>`).join('')}</ol></section>
-    <button type="button" class="big w" data-nv="${k === 'car' ? 'car' : k === 'bike' ? 'bicycle' : 'walk'}">네이버 지도로 안내받기</button>`;
+    ${k === 'car' ? '' : `<button type="button" class="big" data-act="follow">${ic('compass')} 이 길 따라가기</button>`}<button type="button" class="big w" data-nv="${k === 'car' ? 'car' : k === 'bike' ? 'bicycle' : 'walk'}">네이버 지도로 안내받기</button>`;
   }
   return `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${esc(area(p))}</p><div style="margin-top:12px">${tab}</div>${b}<p class="sm" style="margin:14px 4px 0">길 자료 © <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · <a class="lk" style="margin:0;padding:0" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">길이 틀렸어요</a><br>길을 찾을 때 출발지와 도착지 좌표를 길찾기 서버로 보내요. 실제 도로 표지를 먼저 봐 주세요.</p></div>`;
 }
 async function route(k) {
   const p = cur; if (!p) return; if (!me && k !== 'bus') { toast('내 위치를 먼저 찾을게요'); await locate(false); if (!me || cur !== p) return; }
+  else if (me && k !== 'bus' && Date.now() - meT > 60000) { await Promise.race([locate(true), new Promise(r => setTimeout(r, 5000))]); if (cur !== p) return; }   // 그새 움직였을 수 있으니
+  if (!rt && !(history.state && history.state.r)) history.pushState({ id: p.id, r: 1 }, '', '#' + p.id);   // 뒤로 가기 = 가게 정보로
   clearRoute(); rt = k; const show = r => { if (cur === p && rt === k) { $('#detail').innerHTML = routeHtml(p, k, r); $('#body').scrollTop = 0; ads(); } };
   $('#title').innerHTML = `<button type="button" id="back" data-rtx class="lk" style="margin:0;font-size:16px;min-height:44px">${ic('back')}가게 정보</button>`; show(null); if (k === 'bus') return;
   const wait = rtAt + 1100 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); rtAt = Date.now(); if (rt !== k || cur !== p) return;   // 서버 규칙: 1초에 한 번
@@ -268,7 +272,7 @@ async function route(k) {
     const f = n => n.toFixed(5), j = await (await fetch(`${window.ROUTE || 'https://routing.openstreetmap.de'}/routed-${k}/route/v1/driving/${f(me.x)},${f(me.y)};${f(p.x)},${f(p.y)}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(15000) })).json();
     if (rt !== k || cur !== p) return; if (j.code !== 'Ok') throw 0; const r = j.routes[0]; if (map) {
       const K = kakao.maps, path = r.geometry.coordinates.map(c => new K.LatLng(c[1], c[0])), mk = (w, c, z) => { const l = new K.Polyline({ path, strokeWeight: w, strokeColor: c, strokeOpacity: 1, zIndex: z }); l.setMap(map); return l; };
-      line = [mk(10, '#fff', 1), mk(6, LINE[k], 2)]; if (!WIDE.matches && snap !== 'half') setSnap('half'); const b = new K.LatLngBounds(); path.forEach(x => b.extend(x)); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40);
+      line = [mk(10, '#fff', 1), mk(6, LINE[k], 2)]; if (!WIDE.matches && snap !== 'half') setSnap('half'); const b = new K.LatLngBounds(); path.forEach(x => b.extend(x)); if (nav) compassOff(); follow = false; locBtn(); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40);
     } show(r);
   } catch { if (rt === k && cur === p) show('x'); }
 }
@@ -280,7 +284,7 @@ function snaps() { const h = sheet.offsetHeight; return { full: 0, half: Math.ma
 function put(y) { offY = y; root.style.setProperty('--off', y + 'px'); root.style.setProperty('--vis', (sheet.offsetHeight - y) + 'px'); }
 function setSnap(s) {
   snap = s; sheet.dataset.snap = s; $('#locate').hidden = s === 'full' && !WIDE.matches; if (WIDE.matches) return;
-  put(snaps()[s]); if (map && !cur && !only) draw(true); $('#snapbtn').setAttribute('aria-label', s === 'full' ? '목록 접기' : '목록 펼치기');
+  put(snaps()[s]); if (nav) turnLay(); if (map && !cur && !only) draw(true); $('#snapbtn').setAttribute('aria-label', s === 'full' ? '목록 접기' : '목록 펼치기');
 }
 (() => {
   const g = $('#grab'); let y0 = 0, o0 = 0, on = false, t0 = 0, mv = 0;
@@ -324,6 +328,7 @@ function mk(p) {
   k.event.addListener(m, 'click', () => { const h = hits(), g = (only && !q ? P.filter(inCat) : h).filter(x => same(x, p)); group(g.length ? g : [p]); }); return m;
 }
 function goTo(at, lv) { // 검색창과 아래 판 사이 = 보이는 곳 가운데에 오게
+  if (nav) compassOff(); follow = false; locBtn();
   if (lv) map.setLevel(lv); map.setCenter(at); if (WIDE.matches) return;
   const h = sheet.offsetHeight - (snap === 'peek' ? snaps().peek : snaps().half), top = 118, mid = (top + innerHeight - h) / 2, j = map.getProjection(), c = j.containerPointFromCoords(at);
   map.setCenter(j.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y + $('#map').offsetHeight / 2 - mid)));
@@ -342,6 +347,7 @@ function mark(p, move) {
   if (move) goTo(at, Math.min(4, map.getLevel())); exact(p);
 }
 function fit(a) {
+  if (nav) compassOff(); follow = false; locBtn();
   if (!map || !a.length) return; const k = kakao.maps, b = new k.LatLngBounds(); a.forEach(p => b.extend(new k.LatLng(p.y, p.x)));
   if (a.length === 1) goTo(new k.LatLng(a[0].y, a[0].x), 4); else map.setBounds(b, 130, 30, WIDE.matches ? 30 : Math.max(40, sheet.offsetHeight - offY - 60), 30);
 }
@@ -352,7 +358,7 @@ function start() {
   clu = new k.MarkerClusterer({ map, averageCenter: true, minLevel: 4, gridSize: 58, disableClickZoom: true, calculator: [10, 50, 200], styles: [st(38, 14), st(46, 15), st(54, 16), st(62, 17)] });
   k.event.addListener(clu, 'clusterclick', c => { const a = c.getMarkers().map(m => m.p); if (a.every(p => same(p, a[0]))) return group(a); map.setLevel(Math.max(1, map.getLevel() - 2), { anchor: c.getCenter() }); });
   let t; k.event.addListener(map, 'idle', () => { clearTimeout(t); t = setTimeout(() => { const c = map.getCenter(); LS.set('view', { y: +c.getLat().toFixed(5), x: +c.getLng().toFixed(5), l: map.getLevel() }); if (!cur && !only) draw(); }, 120); });
-  k.event.addListener(map, 'dragstart', () => { if (only && !cur) { only = null; } });
+  k.event.addListener(map, 'dragstart', () => { if (follow) { follow = false; locBtn(); } if (only && !cur) { only = null; } });
   let tapT = 0; const calm = () => clearTimeout(tapT);   // 두 번 탭 · 두 손가락 확대는 '지도 누름'이 아님
   k.event.addListener(map, 'click', () => { calm(); const lv = map.getLevel(); tapT = setTimeout(() => { if (map.getLevel() !== lv) return; if (rt) { if (!WIDE.matches) setSnap(snap === 'peek' ? 'half' : 'peek'); } else if (cur) closeP(); else if (!WIDE.matches) setSnap('peek'); }, 320); });
   k.event.addListener(map, 'dblclick', calm); k.event.addListener(map, 'zoom_start', calm); k.event.addListener(map, 'dragstart', calm);
@@ -382,7 +388,7 @@ function locate1(quiet, done) {
   (FAKE ? f => f({ coords: { latitude: +FAKE[1], longitude: +FAKE[2] } }) : (...a) => navigator.geolocation.getCurrentPosition(...a))(r => {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
     LS.set('geo', 1); if (P.length && P.every(p => dist(at0, p) > 60000)) { if (!quiet) toast('지금 있는 곳 근처에는 아직 없어요'); return done(); }
-    b.classList.add('on'); me = at0; only = null; LS.set('nogeo', 0);
+    b.classList.add('on'); me = at0; meT = Date.now(); only = null; LS.set('nogeo', 0);
     if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 3, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!(quiet && cur)) goTo(at, 5); }
     if (cur && !rt) detail(cur); else if (!cur) draw(); done();
   }, e => {
@@ -391,6 +397,39 @@ function locate1(quiet, done) {
     if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : PLAY ? '<p>폰 <b>설정 → 애플리케이션 → 애견동반 → 권한 → 위치</b>에서 <b>앱 사용 중에만 허용</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }
+
+/* ───────── 나침반 모드 — 현위치 단추를 한 번 더 누르면 폰이 보는 쪽이 위로 오게 지도를 돌림 ─────────
+   카카오 지도에는 회전이 없어서, 지도를 화면보다 크게 깔고 지도 층만 돌림 (핀 · 이름은 바로 세우고, 카카오 로고는 돌리지 않음) */
+let follow = false, nav = null, meT = 0;
+const headOf = e => { // 폰 위쪽이 가리키는 방향 (북 0 · 동 90)
+  let h = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha + (Math.abs(e.beta) > 90 ? 180 : 0) : null;
+  return h === null ? null : (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
+};
+function turnLay() { // 돌려도 귀퉁이가 비지 않게 정사각형으로 크게 · 나는 보이는 지도 가운데
+  const M = $('#map'), W = innerWidth, x = WIDE.matches ? 400 + (W - 400) / 2 : W / 2, bot = WIDE.matches ? innerHeight : innerHeight - (sheet.offsetHeight - snaps()[snap === 'full' ? 'half' : snap]), top = WIDE.matches ? 0 : 118, y = (top + bot) / 2, r = Math.ceil(Math.hypot(W - Math.min(x, W - x), Math.max(y, bot - y))) + 24;
+  Object.assign(M.style, { left: x - r + 'px', top: y - r + 'px', right: 'auto', bottom: 'auto', width: 2 * r + 'px', height: 2 * r + 'px' }); map.relayout(); map.setCenter(new kakao.maps.LatLng(me.y, me.x));
+  const k = M.children[1]; if (k) Object.assign(k.style, { left: r - x + (WIDE.matches ? 400 : 0) + 'px', bottom: r - (bot - y) + 4 + 'px' });
+}
+function spin(h) { if (!nav || h === null) return; const d = ((h - nav.h + 540) % 360) - 180; nav.h += nav.n++ ? d * .22 : d; if (!nav.f) nav.f = requestAnimationFrame(() => { if (!nav) return; nav.f = 0; $('#map').style.setProperty('--hd', nav.h.toFixed(1)); }); }
+function meAt(c) { me = { y: c.latitude, x: c.longitude }; meT = Date.now(); const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setPosition(at); return at; }
+async function compass() {
+  const D = window.DeviceOrientationEvent; if (!D) return toast('이 기기는 방향을 알려 주지 않아요');
+  if (D.requestPermission) { let ok = ''; try { ok = await D.requestPermission(); } catch { } if (ok !== 'granted') return dlg('<h2>방향을 쓸 수 없어요</h2><p>폰이 보는 방향을 알려면 <b>동작 및 방향 접근</b>을 허용해야 해요. 앱을 완전히 껐다 켠 뒤 다시 누르고 <b>허용</b>을 골라 주세요.</p>'); }
+  const M = $('#map'), on = e => { const h = headOf(e); if (h !== null) { nav && (nav.ok = 1); spin(h); } };
+  nav = { h: 0, n: 0, ok: 0, f: 0, off: [] }; M.classList.add('turn'); M.style.setProperty('--hd', 0); map.setDraggable(false); map.setZoomable(false); turnLay();
+  const add = (t, n, f, o) => { t.addEventListener(n, f, o); nav.off.push(() => t.removeEventListener(n, f, o)); };
+  add(window, 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', on);
+  if (!FAKE) { const w = navigator.geolocation.watchPosition(r => { if (nav) map.setCenter(meAt(r.coords)); }, () => { }, { enableHighAccuracy: true, maximumAge: 2000 }); nav.off.push(() => navigator.geolocation.clearWatch(w)); }
+  let t0 = null; const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);   // 한 손가락으로 밀면 북쪽 위로 돌아가고, 두 손가락은 확대
+  add(M, 'touchstart', e => { t0 = e.touches.length > 1 ? { g: gap(e.touches) } : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  add(M, 'touchmove', e => { if (!t0) return; if (t0.g && e.touches.length > 1) { const k = gap(e.touches) / t0.g; if (k > 1.4 || k < .7) { map.setLevel(Math.min(9, Math.max(1, map.getLevel() + (k > 1 ? -1 : 1)))); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); t0.g = gap(e.touches); } } else if (!t0.g && Math.hypot(e.touches[0].clientX - t0.x, e.touches[0].clientY - t0.y) > 14) compassOff(); }, { passive: true });
+  locBtn(); if (map.getLevel() > 3) map.setLevel(3); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); const mine = nav; setTimeout(() => { if (nav === mine && !nav.ok) { compassOff(); toast('이 기기는 방향을 알려 주지 않아요'); } }, 2500);
+}
+function compassOff() {
+  if (!nav) return; const M = $('#map'); nav.off.forEach(f => f()); cancelAnimationFrame(nav.f); nav = null; M.classList.remove('turn'); for (const k of ['left', 'top', 'right', 'bottom', 'width', 'height']) M.style[k] = ''; const l = M.children[1]; if (l) { l.style.left = '0px'; l.style.bottom = '0px'; }
+  map.setDraggable(true); map.setZoomable(true); map.relayout(); goTo(new kakao.maps.LatLng(me.y, me.x)); follow = true; locBtn();
+}
+function locBtn() { const b = $('#locate'); $('#locate span').innerHTML = ic(nav ? 'compass' : 'locate'); b.classList.toggle('turn', !!nav); b.setAttribute('aria-label', nav ? '북쪽이 위로 오게 되돌리기' : follow ? '한 번 더 누르면 내가 보는 방향으로 지도 돌리기' : '내 위치로 이동'); }
 
 /* ───────── 안내 창 ───────── */
 function dlg(h) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); if (!d.open) d.showModal(); $('#dlgbody').focus({ preventScroll: true }); d.scrollTop = 0; }
@@ -419,7 +458,7 @@ let qt; $('#q').oninput = e => { clearTimeout(qt); const s = e.target.value; $('
 $('#q').onfocus = () => { if (!WIDE.matches) setSnap('full'); };
 $('#clear').onclick = () => { setQ(''); $('#q').focus(); };
 $('#search').onsubmit = e => { e.preventDefault(); clearTimeout(qt); setQ($('#q').value); $('#q').blur(); if (!q) return; if (!WIDE.matches) setSnap('half'); const a = hits(); if (a.length) fit(a); else place(); };
-$('#locate').onclick = () => locate(false);
+$('#locate').onclick = async () => { if (nav) return compassOff(); if (follow && me && map) return compass(); await locate(false); if (me && map && !nav) { follow = true; locBtn(); if (!LS.get('turntip', 0)) { LS.set('turntip', 1); toast('한 번 더 누르면 내가 보는 방향으로 지도가 돌아요'); } } };
 $('#body').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.go) return openP(d.go);
@@ -434,7 +473,8 @@ $('#body').onclick = async e => {
     case 'tipx': LS.set('tip', 1); last = ''; return draw(true);
     case 'place': return place();
     case 'delpic': return delPhoto(cur.id);
-    case 'locate': return locate(false);
+    case 'locate': return $('#locate').click();
+    case 'follow': if (!nav) { if (snap === 'full') setSnap('half'); await compass(); } return;
     case 'all': only = null; return draw();
     case 'near': { const c = me || center(), a = hits().map(p => [dist(c, p), p]).sort((m, n) => m[0] - n[0]); if (a.length) { fit(a.slice(0, 1).map(x => x[1])); openP(a[0][1].id); } return; }
     case 'copy': try { await navigator.clipboard.writeText(cur.a + (cur.l ? ' ' + cur.l : '')); toast('주소를 복사했어요'); } catch { toast(cur.a); } return;
@@ -443,7 +483,7 @@ $('#body').onclick = async e => {
 };
 $('#body').addEventListener('change', e => {
   if (e.target.id === 'pic' && cur && e.target.files[0]) return putPhoto(cur.id, e.target.files[0]); if (e.target.id === 'memo' && cur && seen[cur.id]) { seen[cur.id].m = e.target.value.trim(); LS.set('seen', seen); toast('메모를 저장했어요'); } });
-$('#title').onclick = e => { const b = e.target.closest('#back'); if (!b) return; if ('rtx' in b.dataset) { const p = cur; clearRoute(); detail(p); listBack(); mark(p, true); } else closeP(); };
+$('#title').onclick = e => { const b = e.target.closest('#back'); if (!b) return; if ('rtx' in b.dataset) history.back(); else closeP(); };
 $('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); else e.target.remove(); } }, true);
 
 /* 켜 둔 앱으로 돌아왔을 때 새 버전이 있으면 새로 엶 (가게를 보고 있을 때는 그대로) */
@@ -463,7 +503,7 @@ function sdk() {
     s.onload = () => { try { kakao.maps.load(ok); } catch (e) { no(e); } }; s.onerror = () => no(new Error('sdk')); document.head.append(s); setTimeout(() => no(new Error('timeout')), 15000);
   });
 }
-function size() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;height:env(safe-area-inset-bottom,0px)'; document.body.append(d); root.style.setProperty('--sbx', d.offsetHeight + 'px'); d.remove(); setSnap(snap); if (map) map.relayout(); }
+function size() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;height:env(safe-area-inset-bottom,0px)'; document.body.append(d); root.style.setProperty('--sbx', d.offsetHeight + 'px'); d.remove(); setSnap(snap); if (nav) turnLay(); else if (map) map.relayout(); }
 addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(); }); WIDE.addEventListener('change', size);
 (async () => {
   sheet.classList.add('drag'); chips(); size(); requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); setTimeout(() => sheet.classList.remove('drag'), 400);
