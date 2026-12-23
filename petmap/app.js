@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.2', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -141,7 +141,7 @@ const rest = w => (w.m || '').split(/\s*,\s*/).filter(t => t && !/유모차|이�
 const newH = p => String(p.od || '').endsWith('v');   // 대한민국 구석구석 시간 (쉬는 시간까지 있어서 먼저 씀)
 function hours(p) { // 공공데이터에 시간이 있으면 보여 주고, 지금 시간은 네이버 가게 화면으로
   const v = newH(p), o = !v && p.w && p.w.o || p.o, d = String(!v && p.w && p.w.o ? p.w.src === 'k' ? p.w.day : '' : p.od || '');
-  const n = openAt(p); return `${n ? `<b class="${n.on ? 'on' : 'off'}">${n.on && !n.all ? '열려 있을 시간 · ' : ''}${when(n)}</b><br>` : ''}${o ? esc(o.replace(/(\S+) (\d\d:\d\d~\d\d:\d\d), \1 (?=\d\d:)/g, '$1 $2, ')) + (d ? ` <span class="sm">${d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${d[6] ? '한국관광공사' : '조사'}</span>` : '') + '<br>' : ''}<a class="lk" style="margin:0;padding:0" href="${esc(links(p, 'search').web)}" target="_blank" rel="noopener">${o ? '지금 시간 확인하기' : '네이버에서 시간 보기'}</a>`;
+  const n = openAt(p); return `${n ? `<b class="${n.on ? 'on' : 'off'}">${n.on && !n.all ? '열려 있을 시간 · ' : ''}${when(n)}</b><br>` : ''}${o ? esc(o.replace(/(\S+) (\d\d:\d\d~\d\d:\d\d), \1 (?=\d\d:)/g, '$1 $2, ')).replace(/(\d\d|\)), (?=[가-힣])/g, '$1<br>') + (d ? ` <span class="sm">${d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${{ v: '한국관광공사', s: '서울관광재단', d: '대구푸드' }[d[6]] || '조사'}</span>` : '') + '<br>' : ''}<a class="lk" style="margin:0;padding:0" href="${esc(links(p, 'search').web)}" target="_blank" rel="noopener">${o ? '지금 시간 확인하기' : '네이버에서 시간 보기'}</a>`;
 }
 const CARE = { v: p => (/24\s*시/.test(p.n) ? '이름에 24시가 들어간 병원이에요. 밤에는 응급만 보는 곳도 있으니 ' : '진료 시간은 병원마다 달라요. ') + '<b>가기 전에 전화로 확인</b>해 주세요.', r: () => '강아지 약을 파는 약국으로 조사된 곳이에요. 찾는 약이 있는지 <b>전화로 먼저 확인</b>해 주세요.', s: () => '강아지 · 고양이 용품을 파는 가게예요. 강아지랑 같이 들어갈 수 있는지는 가게마다 달라요.', g: () => '예약제인 곳이 많아요. <b>전화로 예약</b>하고 가 주세요.', d: () => '맡기기 전에 <b>예방접종 · 중성화 조건</b>을 전화로 확인해 주세요.', z: () => '24시간 상담하는 곳이 많아요. 먼저 전화해 보세요.' };
 function detail(p) {
@@ -301,7 +301,7 @@ function routeHtml(p, k, r) {
   else if (r === 'x') b = '<div class="msg"><b>길을 못 찾았어요</b>걸어서 가기에 너무 멀거나 잠깐 연결이 안 되는 걸 수 있어요.<button type="button" class="big w" data-nv="' + (k === 'car' ? 'car' : 'walk') + '">네이버 지도로 찾기</button></div>';
   else {
     const at = new Date(Date.now() + r.duration * 1000), S = []; for (const s of r.legs[0].steps) { const t = turn(s), z = S[S.length - 1]; if (z && t[1] === '그대로 직진') { z.d += s.distance; continue; } S.push({ i: t[0], t: t[1], n: s.name, d: s.distance }); }
-    b = `<section class="box sum"><p class="t"><b>${mins(r.duration)}</b> <span>${km(r.distance)}</span></p><p class="sm">${at.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 도착${k === 'car' ? ' · 막히지 않을 때' : ''}</p>${k === 'car' ? `<p class="taxi">${ic('taxi')} 택시 약 <b>${taxi(r.distance).toLocaleString()}원</b></p><p class="sm">서울 낮 요금으로 계산했어요. 막히거나 밤이면 더 나오고, 지역마다 달라요.</p>` : ''}</section>${ad('route', 320, 50)}
+    b = `<section class="box sum"><p class="t"><b>${mins(r.duration)}</b> <span>${km(r.distance)}</span></p><p class="sm">${at.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 도착${k === 'car' ? ' · 막히지 않을 때' : ''}</p>${k === 'car' && !rtTo ? `<p class="taxi">${ic('taxi')} 택시 약 <b>${taxi(r.distance).toLocaleString()}원</b></p><p class="sm">서울 낮 요금으로 계산했어요. 막히거나 밤이면 더 나오고, 지역마다 달라요.</p>` : ''}</section>${ad('route', 320, 50)}
     <section class="box"><ol class="st">${S.map(s => `<li>${ic(s.i)}<span>${s.t}${s.n ? ` <b>${esc(s.n)}</b>` : ''}</span>${s.d > 9 ? `<em>${km(s.d)}</em>` : ''}</li>`).join('')}</ol></section>
     ${k === 'car' ? '' : `<button type="button" class="big" data-act="follow">${ic('compass')} 이 길 따라가기</button>`}<button type="button" class="big w" data-nv="${k === 'car' ? 'car' : k === 'bike' ? 'bicycle' : 'walk'}">네이버 지도로 안내받기</button>`;
   }
