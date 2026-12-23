@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.3.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.3.1', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -423,7 +423,8 @@ async function compass() {
   let t0 = null; const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);   // 한 손가락으로 밀면 북쪽 위로 돌아가고, 두 손가락은 확대
   add(M, 'touchstart', e => { t0 = e.touches.length > 1 ? { g: gap(e.touches) } : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
   add(M, 'touchmove', e => { if (!t0) return; if (t0.g && e.touches.length > 1) { const k = gap(e.touches) / t0.g; if (k > 1.4 || k < .7) { map.setLevel(Math.min(9, Math.max(1, map.getLevel() + (k > 1 ? -1 : 1)))); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); t0.g = gap(e.touches); } } else if (!t0.g && Math.hypot(e.touches[0].clientX - t0.x, e.touches[0].clientY - t0.y) > 14) compassOff(); }, { passive: true });
-  locBtn(); if (map.getLevel() > 3) map.setLevel(3); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); const mine = nav; setTimeout(() => { if (nav === mine && !nav.ok) { compassOff(); toast('이 기기는 방향을 알려 주지 않아요'); } }, 2500);
+  locBtn(); if (map.getLevel() > 3) map.setLevel(3); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); const fh = FAKE && /[?&]hd=(\d+)/.exec(location.search); if (fh) { nav.ok = 1; const go = n => { if (nav && n) { spin(+fh[1]); setTimeout(go, 30, n - 1); } }; go(40); }   // 시험용 방향 (localhost 만)
+  const mine = nav; setTimeout(() => { if (nav === mine && !nav.ok) { compassOff(); toast('이 기기는 방향을 알려 주지 않아요'); } }, 2500);
 }
 function compassOff() {
   if (!nav) return; const M = $('#map'); nav.off.forEach(f => f()); cancelAnimationFrame(nav.f); nav = null; M.classList.remove('turn'); for (const k of ['left', 'top', 'right', 'bottom', 'width', 'height']) M.style[k] = ''; const l = M.children[1]; if (l) { l.style.left = '0px'; l.style.bottom = '0px'; }
