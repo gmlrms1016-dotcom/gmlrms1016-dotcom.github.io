@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '2.4.4', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '2.4.5', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -357,6 +357,7 @@ function group(a) { if (a.length === 1) return openP(a[0].id); if (cur) closeP()
 function pins() { if (!map) return; pool = only && !q ? P.filter(inCat) : hits(); areaC = {}; marks(); }
 const spot = p => p.at || new kakao.maps.LatLng(p.y, p.x), MK = new Map();
 const TIER = l => l <= 6 ? 0 : l === 7 ? 1 : l <= 9 ? 2 : l <= 11 ? 3 : 4;   // 확대 단계 → 가게 · 동 · 구 · 시 · 도
+const TRY = (a => { const b = a.concat([[-.4, -17], [.4, -17], [-.4, 17], [.4, 17], [-1, 0], [1, 0], [-.4, -33], [.4, -33], [-.4, 33], [.4, 33], [-1, -14], [1, -14], [-1, 14], [1, 14]]); return [a, b, b.map(i => [i[0], -i[1]])]; })([[0, 0], [0, -17], [0, 17], [-.6, 0], [.6, 0], [0, -33], [0, 33], [-.8, -24], [.8, -24], [-.8, 24], [.8, 24]]);   // 이름표가 겹치면 옮겨 볼 자리 (가로는 이름표 반 폭의 배수)
 let laid = 0;
 function marks() {
   if (!map) return; const M = $('#map'), W = M.offsetWidth, H = M.offsetHeight, j = map.getProjection(), B = map.getBounds(), s = B.getSouthWest(), n = B.getNorthEast(), my = (n.getLat() - s.getLat()) * .15, mx = (n.getLng() - s.getLng()) * .15, S = s.getLat() - my, N = n.getLat() + my, WE = s.getLng() - mx, E = n.getLng() + mx, inn = p => p.y > S && p.y < N && p.x > WE && p.x < E;
@@ -387,17 +388,17 @@ function marks() {
       out.push({ k: `p${p.id}|${L.length}|${n ? n.join('/') : ''}`, at: spot(p), z: big ? 6 : 4, y, L, html: pinOf(p) + (n ? `<b class="nm">${n.map(esc).join('<br>')}</b>` : '') + (c ? `<b class="nx">${L.length}</b>` : '') });
     }
   } else {
-    const far = tier > 2 ? 1 : .55, dy = (b, r) => (b[0] - r[0]) ** 2 + ((b[1] - r[1]) * .8) ** 2; if (mine) box.push(mine); const n0 = box.length, lb = $('#locate').getBoundingClientRect(), mb = M.getBoundingClientRect(), key = [lb.left - mb.left - W / 2 - 4, lb.top - mb.top - H / 2 - 4, lb.right - mb.left - W / 2 + 4, lb.bottom - mb.top - H / 2 + 4], see = v && !h ? [6 - W / 2, xy(new kakao.maps.LatLng(v.n, v.w))[1] + (WIDE.matches ? 6 : 44), W / 2 - 6, xy(new kakao.maps.LatLng(v.s, v.w))[1] - 4] : null; let A = [];
+    const far = tier > 2 ? 1 : .55, dy = (b, r) => (b[0] - r[0]) ** 2 + ((b[1] - r[1]) * .8) ** 2; if (mine) box.push(mine); const n0 = box.length, lb = $('#locate').getBoundingClientRect(), mb = M.getBoundingClientRect(), key = [lb.left - mb.left - W / 2 - 4, lb.top - mb.top - H / 2 - 4, lb.right - mb.left - W / 2 + 4, lb.bottom - mb.top - H / 2 + 4], see = v && !h ? [6 - W / 2, xy(new kakao.maps.LatLng(v.n, v.w))[1] + (WIDE.matches ? 6 : 44), W / 2 - 6, xy(new kakao.maps.LatLng(v.s, v.w))[1] - 4] : null, A0 = [];
     for (const g of areas(tier)) {
       let { y, x } = g; if (v && !inV(g)) { const S = g.L.filter(inV); if (S.length) { const c = [S.reduce((n, p) => n + p.y, 0) / S.length, S.reduce((n, p) => n + p.x, 0) / S.length], p = S.reduce((a, b) => dy([b.y, b.x], c) < dy([a.y, a.x], c) ? b : a); y = p.y; x = p.x; } else if (!inn(g)) continue; }   // 가운데가 판 뒤에 있으면 보이는 가게들 쪽으로
-      const at = new kakao.maps.LatLng(y, x), [X, Y] = xy(at); A.push({ k: g.k, t: [g.t], n: [g.L.length], L: g.L, y, x, at, X, Y });
+      const at = new kakao.maps.LatLng(y, x), [X, Y] = xy(at); A0.push({ k: g.k, t: [g.t], n: [g.L.length], L: g.L, y, x, at, X, Y });
     }
     const name = o => o.t.length < 2 ? o.t[0] : o.t.length === 2 && o.n[1] > 1 && (o.t[0] + o.t[1]).length < 9 ? o.t.join('·') : o.t[0] + ' 일대';
-    for (let turn = 0; ; turn++) {
+    const lay = T => { let A = A0.map(o => ({ ...o })); for (let turn = 0; ; turn++) {
       const rest = [], late = [], hold = (o, i) => { o.o = i; box.push([o.X + i[0] - o.w, o.Y + i[1] - 15, o.X + i[0] + o.w, o.Y + i[1] + 15]); }; box.length = n0;
       for (const o of A) if (o.L.length > 1) {
         const { X, Y } = o, w = o.w = (textW(name(o), '700 13.5') + textW(o.L.length.toLocaleString(), '800 12.5') + 36) / 2, f = mine && Math.abs(X - (mine[0] + mine[2]) / 2) < w + 16 && Math.abs(Y - (mine[1] + mine[3]) / 2) < 34 ? 1 : far;   // 내가 있는 동네는 파란 점을 비켜서라도 이름을 보여 줌
-        const O = [[0, 0], [0, -17], [0, 17], [-w * .6, 0], [w * .6, 0], [0, -33], [0, 33], [-w * .8, -24], [w * .8, -24], [-w * .8, 24], [w * .8, 24]].map(i => [i[0] * f, i[1] * f]), at = i => [X + i[0] - w, Y + i[1] - 15, X + i[0] + w, Y + i[1] + 15];
+        const O = T.map(i => [i[0] * w * f, i[1] * f]), at = i => [X + i[0] - w, Y + i[1] - 15, X + i[0] + w, Y + i[1] + 15];
         const on = see && X > see[0] - 6 && X < see[2] + 6 && Y > see[1] - 8 && Y < see[3] + 5, sx = on ? Math.max(0, see[0] - X + w) + Math.min(0, see[2] - X - w) : 0, sy = on ? Math.max(0, see[1] - Y + 15) + Math.min(0, see[3] - Y - 15) : 0;
         const whole = i => { const r = at(i); return r[0] > see[0] - 1 && r[1] > see[1] - 1 && r[2] < see[2] + 1 && r[3] < see[3] + 1 && !(r[0] < key[2] && r[2] > key[0] && r[1] < key[3] && r[3] > key[1]) && free(r, 3); };   // 화면 끝 · 판 · 내 위치 단추에 잘리지 않는 자리
         const i = on ? O.map(i => [i[0] + sx, i[1] + sy]).find(whole) : O.find(i => free(at(i), 3)); if (i) hold(o, i); else late.push([o, () => (on && [[key[0] - X - w, sy], [sx, key[1] - Y - 15], [sx, key[3] - Y + 15]].filter(i => Math.hypot(...i) < w + 40).find(whole)) || O.find(i => free(at(i), 3))]);
@@ -407,7 +408,8 @@ function marks() {
       if (!rest.length) break; A = A.filter(o => !rest.includes(o)); if (!A.length) break;
       for (const o of rest) { const m = A.reduce((a, b) => dy([b.X, b.Y], [o.X, o.Y]) < dy([a.X, a.Y], [o.X, o.Y]) ? b : a), big = o.n[0] > m.n[0] * 2; m.t = big ? o.t.concat(m.t) : m.t.concat(o.t); m.n = big ? o.n.concat(m.n) : m.n.concat(o.n); m.L = m.L.concat(o.L); m.k += '+' + o.k; }   // 자리가 없는 동네는 바로 옆 동네와 합침 ('강문동·초당동 30') — 지도에서 빠지는 가게가 없게
       A.sort((a, b) => b.L.length - a.L.length); if (turn > 6) break;
-    }
+    } return A; };
+    let A = null; for (const T of TRY) { const r = lay(T); if (!A || r.length > A.length) A = r; if (r.length === A0.length) break; }   // 비켜 앉는 순서를 바꿔 가며 제일 안 합쳐지는 배치로
     for (const o of A) {
       const { L, at, Y: y } = o, p = L[0]; if (L.length === 1) { out.push(o.dot ? { k: 'd' + p.id, at, z: 2, y, L, dot: 1, html: `<i class="dt" style="background:${CAT[p.c].col}"></i>` } : { k: 'o' + p.id, at, z: 3, y, L, html: pinOf(p) }); continue; }
       const c = L.length.toLocaleString(), i = o.o || [0, 0]; out.push({ k: `a${o.k}|${c}|${i.map(Math.round)}|${o.y},${o.x}`, at, z: 4, y, L, g: o, html: `<span class="ar" style="left:${i[0].toFixed(1)}px;top:${i[1].toFixed(1)}px"><b>${esc(name(o))}</b><i>${c}</i></span>` });
