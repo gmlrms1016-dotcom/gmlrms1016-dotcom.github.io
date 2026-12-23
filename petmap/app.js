@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.3', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.4', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -95,6 +95,7 @@ function tagHtml(p, list) {
   if (v) add(v.r === 'no' ? 'no' : 'ok', `${ic(VISIT[v.r][0])}${VISIT[v.r][2]} ${esc(v.t.slice(5).replace('-', '/'))}`);
   if (p.nw && Date.now() - Date.parse(p.nw) < 30 * 864e5) add('new', ic('new') + '새로 등록');
   if (p.s & 1 && !list) add('ok', ic('check') + '식약처 등록');
+  if (p.s & 16 && !list) add('', '착한가격업소');
   if (p.c === 'v' && /24\s*시/.test(p.n)) add('cart', ic('moon') + '24시');
   if (p.w) {
     if (p.w.st) add('cart', ic('stroller') + (p.w.st > 1 ? '안고 들어가기' : '개모차 · 이동장'));
@@ -150,11 +151,12 @@ function hours(p) { // 공공데이터에 시간이 있으면 보여 주고, 지
 const CARE = { v: p => (/24\s*시/.test(p.n) ? '이름에 24시가 들어간 병원이에요. 밤에는 응급만 보는 곳도 있으니 ' : '진료 시간은 병원마다 달라요. ') + '<b>가기 전에 전화로 확인</b>해 주세요.', r: () => '강아지 약을 파는 약국으로 조사된 곳이에요. 찾는 약이 있는지 <b>전화로 먼저 확인</b>해 주세요.', s: () => '강아지 · 고양이 용품을 파는 가게예요. 강아지랑 같이 들어갈 수 있는지는 가게마다 달라요.', g: () => '예약제인 곳이 많아요. <b>전화로 예약</b>하고 가 주세요.', d: () => '맡기기 전에 <b>예방접종 · 중성화 조건</b>을 전화로 확인해 주세요.', z: () => '24시간 상담하는 곳이 많아요. 먼저 전화해 보세요.' };
 function detail(p) {
   const w = p.w, v = seen[p.id], K = KK.get(p.id), tel = p.t || (K && K.t) || '', T = tel ? `<a href="tel:${esc(tel)}">${esc(tel)}</a>${p.t ? '' : ' <span class="sm">카카오맵</span>'}` : '';
-  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['영업시간', hours(p)], ['쉬는 날', esc(newH(p) && p.f || w && w.d || p.f)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
+  const dl = [['주소', `${esc(p.a)}${p.l ? ' <span class="sm">' + esc(p.l) + '</span>' : ''}<button type="button" class="lk" data-act="copy">복사</button>`], ['전화', T], ['업종', K && K.k && esc(K.k)], ['대표 메뉴', p.gm && `${esc(p.gm)} <span class="sm">착한가격업소 ${p.gd.replace('-', '.')} 등록</span>`], ['영업시간', hours(p)], ['쉬는 날', esc(newH(p) && p.f || w && w.d || p.f)], ['홈페이지', w && w.h && `<a href="${esc(w.h)}" target="_blank" rel="noopener">열기</a>`]].filter(x => x[1]);
   let cond;
   if (w) {
     cond = [w.z && `<p><b>${esc(w.z)}</b></p>`, w.p && `<p>${ic('dog')} ${esc(w.p)}</p>`, w.st && `<p>${ic('stroller')} <b>${w.st > 1 ? '안고 있으면' : '개모차나 이동장에 태우면'} 들어갈 수 있어요</b></p>`, rest(w) && `<p>${ic('collar')} ${esc(rest(w))}</p>`, w.e && w.e.length && `<ul>${w.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, w.f && `<p>시설: ${esc(w.f)}</p>`, w.b && `<p>비치 용품: ${esc(w.b)}</p>`, w.r && `<p>빌려주는 것: ${esc(w.r)}</p>`].filter(Boolean).join('');
   } else if (CARE[p.c]) cond = `<p>${CARE[p.c](p)}</p>`;
+  else if (p.s & 16) cond = `<p>행정안전부 착한가격업소 목록에 <b>‘반려동물 동반’ 으로 적힌 가게</b>예요 (${p.gd.replace('-', '.')} 등록).</p><p>크기 제한이나 앉는 자리 조건은 안 적혀 있어요. 가기 전에 <b>꼭 물어보고</b> 가 주세요.</p>`;
   else cond = '<p>사장님이 구청 · 시청에 <b>반려동물 동반 음식점으로 등록한 곳</b>이에요.</p><p>크기 제한이나 개모차 · 이동장 조건은 가게마다 달라서, 처음 가기 전에 한 번 확인하는 게 좋아요.</p>';
   $('#detail').innerHTML = `<div class="d"><h2>${esc(p.n)}</h2><p class="s">${ic(emo(p))} ${esc(p.k)} · ${me && (p.y || p.at) ? (p.q ? '약 ' : '') + km(dist(me, at0(p))) + ' · ' : ''}${esc(area(p))}</p>${tagHtml(p)}${fitHtml(p)}
   <section class="box"><h3>길찾기</h3>${p.q ? '' : `<div class="row4">${MODES.map(m => `<button type="button" class="rt" data-rt="${m[0]}">${ic(m[1])}${m[2]}</button>`).join('')}</div><p class="sm" style="margin:12px 0 7px">네이버 지도 앱으로 안내받기</p>`}${p.q ? '<button type="button" class="nv" style="width:100%" data-nv="addr">네이버에서 주소로 찾기</button><p class="sm" style="margin-top:8px">정확한 좌표가 없는 곳이라 주소로 찾아 드려요.</p>' : `<div class="row">${[['car', '자동차'], ['walk', '걷기'], ['public', '대중교통']].map(([k, n]) => `<button type="button" class="nv" data-nv="${k}">${ic(k === 'public' ? 'bus' : k)}${n}</button>`).join('')}</div>`}${tel ? `<a class="big" href="tel:${esc(tel)}">${ic('phone')} 전화로 확인하기</a>` : ''}</section>
@@ -168,7 +170,7 @@ function detail(p) {
   ${ad('detail', 300, 250)}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
   <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
-  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && !newH(p) && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', newH(p) && '한국관광공사 대한민국 구석구석 (영업시간)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+  <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 16 && `행정안전부 착한가격업소 (${p.gd.replace('-', '.')} 등록)`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && !newH(p) && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', newH(p) && '한국관광공사 대한민국 구석구석 (영업시간)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
   ads();
 }
 /* ───────── 주차 — 가게 건물의 주차부터 (park.json · cat 의 10번째 칸: "되는지|칸|무료|요금|자리|출처|때") · 안 되거나 모르는 곳만 근처 주차장 (lot/<타일>.json + 카카오맵) ───────── */
@@ -356,27 +358,28 @@ function setSnap(s) {
   sync(); put(snaps()[s]); if (nav) turnLay(); if (map && !cur && !only) draw(true); $('#snapbtn').setAttribute('aria-label', s === 'full' ? '목록 접기' : '목록 펼치기');
 }
 (() => {
-  const g = $('#grab'); let y0 = 0, o0 = 0, on = false, t0 = 0, mv = 0;
-  g.addEventListener('pointerdown', e => { if (WIDE.matches || e.target.closest('button')) return; on = true; y0 = e.clientY; o0 = offY; mv = 0; t0 = e.timeStamp; g.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
-  g.addEventListener('pointermove', e => { if (!on) return; mv = e.clientY - y0; const s = snaps(); put(Math.min(s.peek, Math.max(0, o0 + mv))); });
-  const end = (mv, dt) => {
-    sheet.classList.remove('drag'); const s = snaps(), v = mv / Math.max(1, dt), o = ['full', 'half', 'peek'];
+  const g = $('#grab'); let y0 = 0, o0 = 0, on = false, mv = 0, P = [];
+  const at = (y, t) => { P.push([y, t]); while (P.length > 2 && t - P[1][1] > 100) P.shift(); }, spd = t => { const a = P[0], b = P[P.length - 1]; return P.length < 2 || t - b[1] > 100 ? 0 : (b[0] - a[0]) / Math.min(100, Math.max(30, b[1] - a[1])); };   // 손을 떼기 직전 0.1초의 빠르기
+  g.addEventListener('pointerdown', e => { if (WIDE.matches || e.target.closest('button')) return; on = true; y0 = e.clientY; o0 = offY; mv = 0; P = []; at(y0, e.timeStamp); g.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
+  g.addEventListener('pointermove', e => { if (!on) return; mv = e.clientY - y0; at(e.clientY, e.timeStamp); const s = snaps(); put(Math.min(s.peek, Math.max(0, o0 + mv))); });
+  const end = t => {
+    sheet.classList.remove('drag'); const s = snaps(), v = spd(t), o = ['full', 'half', 'peek'];
     if (Math.abs(v) > .45) return setSnap(o[Math.min(2, Math.max(0, o.indexOf(snap) + (v > 0 ? 1 : -1)))]);
     setSnap(o.reduce((a, b) => Math.abs(s[b] - offY) < Math.abs(s[a] - offY) ? b : a));
   };
   const up = e => {
     if (!on) return; on = false; if (Math.abs(mv) < 6) { sheet.classList.remove('drag'); return setSnap(snap === 'half' ? 'full' : 'half'); }
-    end(mv, e.timeStamp - t0);
+    end(e.timeStamp);
   };
   // 아이폰 지도처럼: 반쯤 열린 목록을 밀어 올리면 판이 먼저 올라가고, 맨 위에서 당기면 내려옴
   const b = $('#body'); let f = null;
-  b.addEventListener('touchstart', e => { const t = e.touches[0]; f = WIDE.matches || e.touches.length > 1 || e.target.closest('input') ? null : { x: t.clientX, y: t.clientY, o: offY, t: e.timeStamp, k: 0, m: 0 }; }, { passive: true });
+  b.addEventListener('touchstart', e => { const t = e.touches[0]; f = WIDE.matches || e.touches.length > 1 || e.target.closest('input') ? null : { x: t.clientX, y: t.clientY, o: offY, k: 0 }; P = []; at(t.clientY, e.timeStamp); }, { passive: true });
   b.addEventListener('touchmove', e => {
     if (!f) return; const t = e.touches[0], dy = t.clientY - f.y, dx = t.clientX - f.x;
     if (!f.k) { if (Math.hypot(dx, dy) < 7) return; if (Math.abs(dx) > Math.abs(dy)) { f = null; return; } f.k = (snap !== 'full' && (dy < 0 || b.scrollTop <= 0)) || (snap === 'full' && dy > 0 && b.scrollTop <= 0) ? 1 : 2; if (f.k === 1) sheet.classList.add('drag'); }
-    if (f.k === 1) { if (e.cancelable) e.preventDefault(); f.m = dy; const s = snaps(); put(Math.min(s.peek, Math.max(0, f.o + dy))); }
+    if (f.k === 1) { if (e.cancelable) e.preventDefault(); at(t.clientY, e.timeStamp); const s = snaps(); put(Math.min(s.peek, Math.max(0, f.o + dy))); }
   }, { passive: false });
-  const fin = e => { if (f && f.k === 1) end(f.m, e.timeStamp - f.t); f = null; };
+  const fin = e => { if (f && f.k === 1) end(e.timeStamp); f = null; };
   b.addEventListener('touchend', fin); b.addEventListener('touchcancel', fin);
   g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
   $('#snapbtn').onclick = () => setSnap(snap === 'full' ? 'half' : snap === 'half' ? 'full' : 'half');
@@ -618,7 +621,7 @@ function dlg(h, c) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); d.classNa
 const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
-<h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>음식점 · 카페 영업시간: 한국관광공사 대한민국 구석구석, 서울관광재단, 대구푸드</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
+<h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>행정안전부 「착한가격업소」 — ‘반려동물 동반’ 으로 적힌 식당 · 카페와 대표 메뉴</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>음식점 · 카페 영업시간: 한국관광공사 대한민국 구석구석, 서울관광재단, 대구푸드</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
 <h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
@@ -695,6 +698,7 @@ function fits(p) { // 우리 강아지가 들어갈 수 있는지 → [ok · car
   if (w.st) return ['ok', w.st > 1 ? '안고 있으면 들어가요' : '개모차나 이동장을 챙기면 들어가요'];
   if (w.z1) return ['ok', '일부 구역만 같이 들어가요'];
   if (w.z) return ['ok', /실내|전구역/.test(w.z) ? '안에도 같이 들어가요' : /야외/.test(w.z) ? '야외 자리에 같이 있어요' : '같이 들어가요'];
+  if (p.s & 16) return ['ask', '동반 조건이 안 적혀 있어요. 가기 전에 물어보고 가세요'];
   return k >= 10 ? ['ask', '크기 제한이 안 적혀 있어요. 큰 강아지는 전화로 물어보고 가세요'] : ['ok', p.s & 1 && EAT.includes(p.c) ? '식약처에 등록한 강아지 동반 가게예요' : '크기 제한은 안 적혀 있어요'];
 }
 const FITT = { ok: ['thumb', () => `${jo(nm(), '이랑', '랑')} 갈 수 있어요`], cart: ['stroller', () => '개모차를 챙겨야 해요'], ask: ['phone', () => '물어보고 가면 좋아요'], no: ['no', () => `${jo(nm(), '은', '는')} 못 들어가요`] };
