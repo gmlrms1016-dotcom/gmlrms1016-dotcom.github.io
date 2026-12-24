@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.6', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.2.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -187,12 +187,13 @@ function detail(p) {
   ${w && w.g ? `<figure class="ph"><img src="${esc(w.g)}" alt="${esc(p.n)} 사진" loading="lazy"><figcaption>사진 한국관광공사</figcaption></figure>` : ''}
   <section class="box"><h3>${CARE[p.c] ? '가기 전에' : '강아지 동반 조건'}</h3>${cond}${w && w.src === 'k' ? `<p class="sm" style="margin-top:8px">${w.day.slice(0, 4)}년 ${+w.day.slice(4, 6)}월에 조사한 자료예요. 예약할 때 강아지랑 간다고 꼭 말해 주세요.</p>` : ''}</section>
   ${shot.get(p.id) ? `<figure class="ph"><img src="${esc(shot.get(p.id))}" alt="내가 넣은 ${esc(p.n)} 사진"><figcaption>내가 넣은 사진 · 이 폰에만 있어요 <button type="button" class="lk" data-act="delpic">지우기</button></figcaption></figure>` : ''}
-  ${CARE[p.c] ? '' : `<section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}">${ic(x[0])}${x[1]}</button>`).join('')}</div>${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}이 기록은 이 폰에만 저장돼요.</p><label class="big w" style="margin-top:10px;cursor:pointer">${ic('camera')} ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>`}
+  ${CARE[p.c] ? '' : `<section class="box"><h3>직접 가 봤어요?</h3><div class="row">${Object.entries(VISIT).map(([k, x]) => `<button type="button" class="vi" data-vi="${k}" aria-pressed="${!!v && v.r === k}">${ic(x[0])}${x[1]}${SHP ? '<i></i>' : ''}</button>`).join('')}</div>${SHP ? '<p class="sm shl" id="shl"></p>' : ''}${v ? `<input id="memo" maxlength="80" placeholder="메모 (예: 테라스만 됨)" aria-label="메모" value="${esc(v.m || '')}">` : ''}<p class="sm" style="margin-top:8px">${v ? esc(v.t.replace(/-/g, '.')) + '에 표시했어요. ' : ''}<span id="shn">${shNote(p.id)}</span></p><label class="big w" style="margin-top:10px;cursor:pointer">${ic('camera')} ${shot.get(p.id) ? '사진 바꾸기' : '내가 찍은 사진 넣기'}<input type="file" id="pic" accept="image/*" hidden></label></section>`}
   <section class="box"><dl>${dl.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl></section>
   ${ad('detail', 300, 250)}
   ${w && w.u ? `<section class="box"><h3>어떤 곳이에요?</h3><p>${esc(w.u)}</p></section>` : ''}
   <div class="bar" style="margin-top:12px"><button type="button" class="big w" style="margin:0" data-fav="${p.id}" aria-pressed="${!!fav[p.id]}">${ic(fav[p.id] ? 'starf' : 'star')} ${fav[p.id] ? '저장됨' : '저장'}</button><button type="button" class="big w" style="margin:0" data-act="share">${ic('share')} 친구에게 보내기</button></div>
   <p class="sm" style="margin:14px 4px 0">자료: ${[p.s & 1 && `식품의약품안전처 등록 명단 (${day(DAY)})`, p.s & 16 && `행정안전부 착한가격업소 (${p.gd.replace('-', '.')} 등록)`, p.s & 4 && w && `한국문화정보원 반려동물 동반 문화시설 (${w.day.slice(0, 4)}.${w.day.slice(4, 6)})`, p.s & 8 && p.o && !newH(p) && '한국문화정보원 반려동물 문화시설 (영업시간 2022.11)', newH(p) && '한국관광공사 대한민국 구석구석 (영업시간)', p.s & 12 && p.c !== 'o' && `소상공인시장진흥공단 상가정보${VDAY ? ` (${VDAY.slice(0, 4)}.${VDAY.slice(4)})` : ''}`, w && !(p.s & 4) && `한국관광공사 (${day(w.day)} 수정)`, K && (K.t || K.k) && '카카오맵 (지금 받은 정보)'].filter(Boolean).join(' · ')}</p></div>`;
+  if ($('#shl')) { shLoad(p.id); shDraw(); }
   ads();
 }
 /* ───────── 주차 — 가게 건물의 주차부터 (park.json · cat 의 10번째 칸: "되는지|칸|무료|요금|자리|출처|때") · 안 되거나 모르는 곳만 근처 주차장 (lot/<타일>.json + 카카오맵) ───────── */
@@ -656,7 +657,8 @@ const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
 <h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>행정안전부 「착한가격업소」 — ‘반려동물 동반’ 으로 적힌 식당 · 카페와 대표 메뉴</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>음식점 · 카페 영업시간: 한국관광공사 대한민국 구석구석, 서울관광재단, 대구푸드</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
-<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : IOS && !APP ? ' 사파리로만 쓰면 한동안 안 열었을 때 지워질 수 있으니 홈 화면에 추가해 주세요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
+${SHP ? `<h3>가 봤어요 함께 나누기</h3><div id="shi">${SHI()}</div>` : ''}
+<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에${SHP ? ' 있어요. ‘가 봤어요 함께 나누기’를 켜면 답한 가게 · 고른 답 · 날짜만 다른 분들에게도 보여요.' : '만 있어요.'}${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : IOS && !APP ? ' 사파리로만 쓰면 한동안 안 열었을 때 지워질 수 있으니 홈 화면에 추가해 주세요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
 
@@ -686,7 +688,7 @@ $('#body').onclick = async e => {
   if (d.rt) return route(d.rt);
   if (d.nv) return naver(rt && rtTo || cur, d.nv);
   if (d.lot) { const x = near0[d.lot]; if (!x) return; backY = [$('#body').scrollTop, snap]; return route('car', { ...cur, n: x.n, y: x.y, x: x.x, ds: x.d, f: x.f, q: 0, at: null, c: 'r' }); }
-  if (d.vi) { const o = seen[cur.id]; if (o && o.r === d.vi) delete seen[cur.id]; else seen[cur.id] = { r: d.vi, t: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), m: o ? o.m : '' }; LS.set('seen', seen); const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; last = ''; return; }
+  if (d.vi) { const o = seen[cur.id]; if (o && o.r === d.vi) delete seen[cur.id]; else seen[cur.id] = { r: d.vi, t: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), m: o ? o.m : '' }; LS.set('seen', seen); shTell(cur.id); const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; last = ''; return; }
   switch (d.act) {
     case 'deep': { const s = q; b.disabled = true; await Promise.all([...FAR].map(need)); if (q !== s) return; deepQ = q; last = ''; pins(); draw(); const a = hits(); if (a.length) fit(a.slice(0, 60)); return; }
     case 'more': more += 60; return draw(true);
@@ -941,10 +943,92 @@ function RECENT() {
   return `<div class="rc">${S.length ? `<h3>최근 찾은 말</h3><div class="cp">${S.map(s => `<button type="button" data-do="again" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}${R.length ? `<h3>최근 본 곳</h3>${R.map(p => row(dist(c, p), p)).join('')}` : ''}<button type="button" class="lk" style="margin:0 0 10px;padding:0" data-do="recdel">최근 기록 지우기</button></div>`;
 }
 
+/* ───────── 가 봤어요 함께 나누기 ─────────
+   켠 사람이 고른 답만 가게별로 모음. 로그인 · 사람 번호 없음: 답마다 새 열쇠를 이 폰에만 두고(sent) 서버에는 열쇠의 지문(sha256)만 보내서, 그 폰만 고치고 지울 수 있음
+   가게 하나 = 문서 하나 { v: { 지문: 종류 + 한국 날짜 (예: 120261224) }, k, s, d, c } · d · c = 그날 몇 번째 답인지 · 서버 규칙 = 도구/공유_설계/firestore.rules
+   out = 아직 못 보낸 것 { 가게: 1 내가 고른 답과 같게 · 0 지우기 } · shw = 그 가게는 이 시각까지 쉬기 ('' = 모두) */
+const SHP = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(window.SHARE || '') ? `projects/${window.SHARE}/databases/(default)/documents` : '', VKIND = ['', 'ok', 'cart', 'no'], shC = new Map(), shQ = new Map(); let shOn = 0, shT = 0, shBad = 0, shWait = 0;
+const kday = t => +new Date(t + 324e5).toISOString().slice(0, 10).replace(/-/g, ''), hex = a => [...new Uint8Array(a)].map(b => b.toString(16).padStart(2, '0')).join('');   // kday = 한국 날짜 8자리
+const shKey = async s => 'h' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), shKeys = id => { const a = LS.map('sent')[id]; return Array.isArray(a) ? a.filter(s => /^[0-9a-f]{32}$/.test(s)) : []; };
+const shRest = id => { const w = LS.map('shw'), t = Math.max(w[''] || 0, w[id] || 0) - Date.now(); return t > 0 && t < 9e7; };      // 쉬는 중 (하루보다 먼 때 = 폰 시계가 틀렸던 것 → 안 쉼)
+function shPut(k, id, v) { const o = LS.map(k); if (v === undefined) delete o[id]; else o[id] = v; return LS.set(k, o); }
+async function shAsk(m, b) { // text/plain 으로 보내면 미리 묻는 요청 없이 한 번에 감
+  const r = await fetch(`https://firestore.googleapis.com/v1/${SHP}:${m}`, { method: 'POST', body: JSON.stringify(b), signal: AbortSignal.timeout && AbortSignal.timeout(12000) }); if (!r.ok) throw Object.assign(new Error('share ' + r.status), { s: r.status }); return r.json();
+}
+async function shRead(id) { // 그 가게의 답 모두
+  const r = (await shAsk('batchGet', { documents: [`${SHP}/p/${id}`] }))[0], f = r.found && r.found.fields || {}, v = {};
+  for (const [k, x] of Object.entries(f.v && f.v.mapValue && f.v.mapValue.fields || {})) if (/^h[0-9a-f]{64}$/.test(k) && /^[123]20\d{6}$/.test(x.stringValue)) v[k] = +x.stringValue;
+  const o = { v, u: r.found ? r.found.updateTime : '', now: Date.parse(r.readTime), d: f.d ? +f.d.stringValue : 0, c: f.c ? +f.c.integerValue : 0, t: Date.now() }; shC.set(id, o); return o;
+}
+function shLoad(id) { // 5분 안에 읽었으면 그대로 · 못 읽었으면 20초 뒤부터 다시
+  const o = shC.get(id); if (o && Date.now() - o.t < (o.bad ? 2e4 : 3e5)) return; if (shQ.has(id)) return;
+  shQ.set(id, shRead(id).catch(() => { shC.set(id, { ...shC.get(id), bad: 1, t: Date.now() }); }).finally(() => { shQ.delete(id); shDraw(); }));
+}
+function shDraw() { // 자리는 미리 잡아 둬서 늦게 와도 단추가 안 밀림
+  const e = $('#shl'); if (!e || !cur) return; const id = cur.id, o = shC.get(id), n = [0, 0, 0, 0], from = kday(Date.now() - 31536e6), hide = String(window.HIDE || '').split(',').includes(id); let day = 0, no = false;
+  if (o && o.v && !hide) for (const x of Object.values(o.v)) { const d = x % 1e8, k = x / 1e8 | 0; if (d < from) continue; n[0]++; n[k]++; if (d > day) { day = d; no = false; } if (d === day && k === 3) no = true; }      // 1년 지난 답은 빼고 셈
+  document.querySelectorAll('#detail .vi').forEach(b => { const c = n[VKIND.indexOf(b.dataset.vi)]; b.querySelector('i').textContent = c ? c + '개' : ''; });
+  const y = day / 1e4 | 0, when = `${y === new Date().getFullYear() ? '' : y + '년 '}${(day / 100 | 0) % 100}월 ${day % 100}일`;
+  e.textContent = hide ? '이 가게의 답은 지금 확인하고 있어요.' : !o ? '다른 분들 답을 보는 중이에요…' : !o.v ? '지금은 다른 분들 답을 못 받아 왔어요.' : !n[0] ? '아직 알려 준 답이 없어요. 다녀왔다면 알려 주세요.' : `앱을 쓰는 분들이 알려 준 답 ${n[0]}개 · 마지막 ${when}${no ? '에 ‘안 된다고 함’ 이 있어요. 가기 전에 전화로 확인해 주세요.' : ''}`;
+  $('#shn').textContent = shNote(id);
+}
+const shNote = id => LS.get('share', null) !== 1 || !SHP || !seen[id] ? '이 기록은 이 폰에만 저장돼요.' : LS.map('out')[id] === 1 ? (!navigator.onLine ? '인터넷이 되면 다른 분들에게도 알려 줄게요.' : (shRest(id) || shBad) && !shOn ? '아직 못 알려 줬어요. 나중에 다시 보낼게요.' : '다른 분들에게도 알리고 있어요…') : shKeys(id).length ? '고른 답은 다른 분들에게도 알려 줬어요. 메모와 사진은 이 폰에만 있어요.' : '이 기록은 이 폰에만 저장돼요.';
+const SHASK = id => `<h2>다른 분들에게도 알려 줄까요?</h2><p>강아지랑 들어갈 수 있는 곳인지 다른 분들도 알 수 있게, 내가 고른 답을 가게 숫자에 더해요.</p><ul><li><b>보내는 것</b>: 답한 가게 · 고른 답 · 답한 날짜와 시각</li><li><b>안 보내는 것</b>: 이름 · 내 위치 · 강아지 정보 · 메모 · 사진</li></ul><p>답은 구글 서버에 모아요. 접속 주소(IP)는 구글에 전해지지만, 누가 답했는지는 저장하지 않아요. <b>직접 겪은 일만</b> 알려 주세요.</p><button type="button" class="big" data-do="shyes" data-v="${esc(id)}">알려 주기</button><button type="button" class="big w" data-do="shno" data-v="${esc(id)}">내 폰에만 저장</button><p class="sm" style="margin-top:10px">다음부터는 묻지 않고 고른 대로 해요. ‘앱 정보’에서 언제든 바꿀 수 있어요. <a class="lk" style="margin:0;padding:0" href="privacy.html#share">자세히 보기</a></p>`;
+const SHI = () => { const on = LS.get('share', null) === 1, n = Object.keys(LS.map('sent')).filter(k => shKeys(k).length).length, del = Object.values(LS.map('out')).filter(x => x === 0).length; return `<p>${del ? `알려 준 답을 지우고 있어요. ${del}개 남았어요. 인터넷이 끊기면 다음에 이어서 지워요.` : on ? '켜져 있어요. 새로 고른 답을 다른 분들에게도 알려 줘요.' : '꺼져 있어요. 새로 고른 답은 이 폰에만 저장돼요.' + (n ? ' 전에 알려 준 답은 그대로 있어요.' : '')}${IOS && !APP && (on || n) ? ' 사파리로만 쓰면 한동안 안 열었을 때 기록이 지워질 수 있고, 그러면 알려 준 답을 지울 수 없어요. 홈 화면에 추가해 주세요.' : ''}</p><button type="button" class="big w" data-do="share">${on ? '함께 나누기 끄기' : '함께 나누기 켜기'}</button>${n && !del ? `<button type="button" class="big w" data-do="unshare">내가 알려 준 답 모두 지우기 (${n}개)</button>` : ''}`; };
+const SHDEL = () => `<h2>알려 준 답을 모두 지울까요?</h2><p>이 폰에서 알려 준 답 <b>${Object.keys(LS.map('sent')).filter(k => shKeys(k).length).length}개</b>를 서버에서 지워요. 이 폰에 있는 내 기록은 그대로 남아요. 지운 뒤에는 되돌릴 수 없어요.</p><button type="button" class="big" data-do="shdel">모두 지우기</button><button type="button" class="big w" data-do="info">그만두기</button>`;
+const shBack = id => { if (id) { $('#dlg').close(); shDraw(); } else dlg(INFO()); }, shInfo = () => { const e = $('#shi'); if (e && $('#dlg').open) e.innerHTML = SHI(); };
+function shYes(id) { // 껐다가 다시 켠 사람: 전에 알려 준 가게도 지금 고른 답과 같게 (지우던 것은 그대로 지움)
+  const ok = LS.set('share', 1), o = LS.map('out'); if (ok) { for (const k in LS.map('sent')) if (!(k in o) && shKeys(k).length) o[k] = 1; LS.set('out', o); clearTimeout(shT); shT = setTimeout(shGo, 1200); }
+  if (ok && id && seen[id]) shSend(id); shBack(id); if (ok && !id) toast('켰어요. 새로 고르는 답부터 알려 줘요'); }
+function shFlip() { // 끄면 아직 못 보낸 답은 안 보냄 (지우던 것은 마저 지움)
+  if (LS.get('share', null) !== 1) return dlg(SHASK(''), 'f'); LS.set('share', 0); const o = LS.map('out'); for (const k in o) if (o[k] === 1 && seen[k]) delete o[k]; LS.set('out', o); shInfo(); shDraw(); toast('껐어요. 이제 이 폰에만 저장돼요');
+}
+function shDel() { LS.set('share', 0); LS.set('out', Object.fromEntries(Object.keys(LS.map('sent')).filter(k => shKeys(k).length).sort(() => Math.random() - .5).map(k => [k, 0]))); LS.set('shw', Object.fromEntries(Object.entries(LS.map('shw')).filter(x => x[0] && x[1] < Date.now() + 2e4))); dlg(INFO()); shWait = 0; shGo(); }
+function shSend(id) { shPut('out', id, 1); if ((LS.map('shw')[id] || 0) > Date.now() + 2e4) shPut('shw', id); clearTimeout(shT); shT = setTimeout(shGo, 1200); if (!navigator.onLine) toast('인터넷이 되면 다른 분들에게도 알려 줄게요'); }      // 잘못 누르고 바로 고치는 사람이 있어서 조금 기다렸다 보냄
+function shTell(id) { const s = LS.get('share', null); if (!SHP) return; if (s === 1) shSend(id); else if (s === null && seen[id]) dlg(SHASK(id), 'f'); }
+function shIn(j) { // 옛 폰에서 옮겨 온 열쇠
+  if (!SHP || !j.sent || typeof j.sent !== 'object') return; if (LS.get('share', null) === null && j.share === 1) LS.set('share', 1); const S = LS.map('sent'), O = LS.map('out');
+  for (const [k, a] of Object.entries(j.sent)) if (okId(k) && Array.isArray(a)) { S[k] = [...new Set([...shKeys(k), ...a.filter(s => /^[0-9a-f]{32}$/.test(s))])].slice(0, 20); if (LS.get('share', null) === 1) O[k] = 1; } LS.set('sent', S); LS.set('out', O); shGo();
+}
+async function shGo() { // 보낼 것이 없어질 때까지 하나씩 · 화면을 두 개 열어 둬도 한 번에 한 화면만
+  if (!SHP || !Object.keys(LS.map('out')).length) return; if (shOn) { shOn = 2; return; }
+  // 연결이 안 돼서 쉬는 중이면 그때까지 기다림 (켤 때 · 누를 때마다 다시 두드리지 않게)
+  const h = shWait - Date.now(); if (h > 0 && h < 2e6) { clearTimeout(shT); shT = setTimeout(shGo, h + 200); return; } shOn = 1;
+  const run = async () => { for (let id; (id = Object.keys(LS.map('out')).find(k => !shRest(k)));) { if (okId(id)) await shFix(id); else if (!shPut('out', id)) throw new Error('저장 공간'); shInfo(); shDraw(); } };
+  // 429 = 오늘 받을 만큼 다 받음 → 한 시간 쉼 · 연결이 안 됨 → 20초 · 1분 · 3분 … 뒤에 다시
+  try { await (navigator.locks ? navigator.locks.request('petmap.share', run) : run()); shBad = shWait = 0; } catch (e) { if (e.s === 429 && shPut('shw', '', Date.now() + 36e5)) shBad = 0; else shWait = Date.now() + 2e4 * 3 ** Math.min(shBad++, 4); }
+  const more = shOn === 2; shOn = 0; shInfo(); shDraw(); if (more) return void shGo();
+  // 남은 것은 쉬기가 끝나는 대로 이어서 · 인터넷이 끊긴 동안은 다시 이어질 때(online) 이어서
+  const w = LS.map('shw'), t = Math.min(...Object.keys(LS.map('out')).map(k => Math.max(w[''] || 0, w[k] || 0))) - Date.now(); if (navigator.onLine && t < 37e5) { clearTimeout(shT); shT = setTimeout(shGo, Math.max(t, shWait - Date.now(), 0) + 200); }
+}
+async function shFix(id) { // 서버에 있는 내 답을 내가 고른 답과 같게 — 읽고 → 다르면 고치고 → 다시 읽어서 확인
+  const want = () => LS.map('out')[id] === 1 && LS.get('share', null) === 1 && seen[id] ? VKIND.indexOf(seen[id].r) : 0, rest = t => { shPut('shw', id, Date.now() + t); }, end = () => { if (!shPut('out', id)) throw new Error('저장 공간'); shPut('shw', id); }; let did = 0, no = 0;
+  for (let n = 0; n < 9; n++) {
+    const keys = shKeys(id); if (!keys.length && !want()) return end();
+    const o = await shRead(id), H = await Promise.all(keys.map(shKey)), on = keys.filter((s, i) => o.v[H[i]]), old = on[0] || '', hold = old && H[keys.indexOf(old)], has = old ? o.v[hold] / 1e8 | 0 : 0, k = want(), act = LS.map('out')[id], day = kday(o.now);
+    // 서버에 없는 열쇠 = 안 들어갔거나 이미 지운 것 → 버림 (들어갔는지 모를 때는 20초 쉰 뒤에 읽으므로 확실)
+    if (on.length < keys.length) shPut('sent', id, on.length ? on : undefined);
+    // 그사이 함께 나누기를 끔 → 그만 (서버에 있는 답은 그대로 · 열쇠도 그대로)
+    if (act === undefined) return;
+    // 다 맞음. 같은 답이어도 다시 가서 다시 골랐으면 날짜를 새로 (서버 날짜보다 뒤로는 안 감: 폰 시계가 빨라도 끝없이 안 보냄)
+    if (on.length < 2 && has === k && !(k && o.v[hold] % 1e8 < Math.min(+seen[id].t.replace(/-/g, ''), day))) { end(); if (did) toast(k ? '다른 분들에게도 알려 줬어요. 고마워요!' : act === 0 ? '알려 준 답을 지웠어요' : '알려 준 답도 지웠어요'); return; }
+    // 한 가게에 하루(한국 날짜) 20번까지(장난 막기) · 네 번 거절 = 받기를 멈춘 때 → 틀린 옛 답만 먼저 지우고 새 답은 나중에
+    const nth = o.d === day ? o.c + 1 : 1, shut = nth > 20 || no > 3, add = k && on.length < 2 && !shut; if (k && shut && on.length < 2 && (!old || has === k)) return rest(no > 3 ? 216e5 : 864e5 - (o.now + 324e5) % 864e5 + 6e4);
+    const neu = add ? hex(crypto.getRandomValues(new Uint8Array(16))) : '', nk = neu && await shKey(neu), f = { k: { stringValue: nk }, s: { stringValue: old } }, m = ['k', 's']; if (old) m.push('v.' + hold);
+    // 열쇠부터 적어 둠: 답이 끊겨도 다음에 읽어 보면 들어갔는지 알 수 있음
+    if (add) { f.v = { mapValue: { fields: { [nk]: { stringValue: k + '' + day } } } }; f.d = { stringValue: day + '' }; f.c = { integerValue: nth + '' }; m.push('v.' + nk, 'd', 'c'); if (!shPut('sent', id, [...on, neu])) throw new Error('저장 공간'); }
+    const w = { update: { name: `${SHP}/p/${id}`, fields: f }, updateMask: { fieldPaths: m }, currentDocument: o.u ? { updateTime: o.u } : { exists: false } }; rest(2e4);
+    // 확실히 거절(4xx) = 안 들어감: 다른 사람이 먼저 답했을 수 있으니 다시 읽고 다시 · 모르면(끊김 · 5xx) 20초 뒤에 읽어 봄
+    try { await shAsk('commit', { writes: [w] }); did = 1; } catch (e) { if (!(e.s > 399 && e.s < 500 && e.s !== 408)) throw e; if (add) shPut('sent', id, on.length ? on : undefined); shPut('shw', id); if (e.s === 429) throw e; no++; await new Promise(r => setTimeout(r, 300 + Math.random() * 900)); }
+    shPut('shw', id);
+  }
+  rest(216e5);
+}
+
 /* 기록 옮기기 — 파일로 저장했다가 새 폰에서 가져오기 (웹 · 안드로이드 · 아이폰 앱 같은 모양) */
 const BAK = () => `<h2>기록 옮기기</h2><p>폰을 바꿀 때 저장한 곳 · 가 본 곳 · 강아지 정보 · 산책 기록을 파일로 옮길 수 있어요. 사진은 빼고 옮겨요.</p><button type="button" class="big" data-do="save">${ic('share')} 파일로 저장하기</button><label class="big w" style="cursor:pointer">${ic('swap')} 파일에서 가져오기<input type="file" id="bakin" accept=".json,application/json,text/plain" hidden></label>`;
 async function bakSave() {
-  const f = new File([JSON.stringify({ app: 'petmap', v: 1, day: iso(new Date()), fav: Object.keys(fav), seen, dog: my, walks: walks() })], `애견동반_기록_${ymd(new Date())}.json`, { type: 'application/json' });
+  const f = new File([JSON.stringify({ app: 'petmap', v: 1, day: iso(new Date()), fav: Object.keys(fav), seen, dog: my, walks: walks(), share: LS.get('share', null), sent: LS.map('sent') })], `애견동반_기록_${ymd(new Date())}.json`, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); toast('기록을 파일로 저장했어요');
 }
@@ -954,7 +1038,7 @@ async function bakLoad(file) {
     const j = JSON.parse(await file.text()); if (!j || j.app !== 'petmap') throw 0;
     for (const k of Array.isArray(j.fav) ? j.fav : []) if (okId(k)) fav[k] = 1; for (const [k, v] of Object.entries(j.seen && typeof j.seen === 'object' ? j.seen : {})) if (okId(k) && okSeen(v)) seen[k] = { r: v.r, t: v.t, m: String(v.m || '').slice(0, 80) };
     if (j.dog) my = dogOk(j.dog); const W = new Map(walks().map(w => [w.t, w])); for (const w of Array.isArray(j.walks) ? j.walks : []) if (w && w.t > 0 && w.s >= 0 && w.m >= 0 && Array.isArray(w.p)) W.set(+w.t, { t: +w.t, s: +w.s, m: +w.m, p: w.p.filter(x => Array.isArray(x) && isFinite(x[0]) && isFinite(x[1])).map(x => [+x[0], +x[1]]).slice(0, 400) });
-    const kept = [LS.set('fav', fav), LS.set('seen', seen), LS.set('dog', my), LS.set('walks', [...W.values()].sort((a, b) => b.t - a.t).slice(0, 200))].every(Boolean); await Promise.all([...new Set(Object.keys(fav).map(k => k[0]))].map(need)); $('#dlg').close(); last = ''; pins(); draw(); again(); if (kept) toast(`가져왔어요. 저장한 곳 ${Object.keys(fav).length}곳`);
+    const kept = [LS.set('fav', fav), LS.set('seen', seen), LS.set('dog', my), LS.set('walks', [...W.values()].sort((a, b) => b.t - a.t).slice(0, 200))].every(Boolean); shIn(j); await Promise.all([...new Set(Object.keys(fav).map(k => k[0]))].map(need)); $('#dlg').close(); last = ''; pins(); draw(); again(); if (kept) toast(`가져왔어요. 저장한 곳 ${Object.keys(fav).length}곳`);
   } catch { toast('애견동반에서 저장한 파일이 아니에요'); }
 }
 
@@ -966,7 +1050,7 @@ let qk = '', qo = null; function quick(off) {   // qo = 날씨 단추가 끼어�
 }
 const again = () => { if (cur && !rt) { const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; } };   // 열린 가게를 보던 자리 그대로 다시 그림
 const DO = {
-  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: () => dlg(HOW()),
+  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: () => dlg(HOW()), shyes: shYes, shno: v => { LS.set('share', 0); shBack(v); }, share: shFlip, unshare: () => dlg(SHDEL(), 'f'), shdel: shDel, info: () => dlg(INFO()),
   walksee: i => walkSee(+i), walkdel: i => { const W = walks(), o = wkS[+i] || {}, k = W.findIndex(w => w.t === o.t && w.m === o.m && w.s === o.s); if (k < 0) return walkUi(); W.splice(k, 1); const kept = LS.set('walks', W); walkUi(); if (kept) toast('산책 기록을 지웠어요'); },
   seg: (v, b) => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)),
   dogdel: async () => { my = null; LS.set('dog', null); FLT.delete('dog'); for (const k of ['#dog', '#vac']) await delPhoto(k); face(); $('#dlg').close(); reFlt(); again(); toast('강아지 정보를 지웠어요'); },
@@ -996,7 +1080,7 @@ function other() { // 저장소가 이 화면이 아는 것과 다르면 다시 
 }
 let ot = 0; const others = () => addEventListener('storage', e => { if (e.key === null || /^petmap\.(fav|seen|dog|walks?)$/.test(e.key)) { clearTimeout(ot); ot = setTimeout(other, 80); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { other(); wkOld(); if (wk || $('#dlg').open && $('#dlgbody .pass')) awake(1); weather(); if (FLT.has('open') && !cur) reFlt(); } });
-addEventListener('offline', () => toast('인터넷이 끊겼어요. 목록은 그대로 볼 수 있어요'));
+addEventListener('online', () => { shWait = 0; shGo(); }); addEventListener('offline', () => toast('인터넷이 끊겼어요. 목록은 그대로 볼 수 있어요'));
 
 window.petmap = { pk, lots, links, marks, openAt, week, fits, course, hits, get crs() { return crs; }, get my() { return my; }, get mk() { return MK; }, get pool() { return pool; }, get seen() { return seenBox(); }, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
 
@@ -1026,7 +1110,7 @@ addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(
   const go = new URLSearchParams(location.search).get('go'); if (go) { history.replaceState(history.state, '', location.pathname); if (/^(dog|pass|night|walkui|course|bak)$/.test(go)) { if (go === 'course' && !me) await locate(true); DO[go](); } else if (Object.hasOwn(CAT1, go)) { pick(go); if (!me) locate(false); } } 
   const on = () => { booted = true; others(); wkOld(); if (wk) { walkOn(); wkDraw(); quick(); } };      // 답이 아직이면 산책만 조금 기다렸다 이어감 (끝낸 산책이 다시 돌지 않게)
   if (k1 !== null) on(); else wait(4000).then(on);
-  if (FLT.has('park') || FLT.has('free')) pk2(); setTimeout(() => { pk2(); more2(); late(); }, 1500);
+  if (FLT.has('park') || FLT.has('free')) pk2(); setTimeout(() => { pk2(); more2(); late(); shGo(); }, 1500);
   try { const s = await navigator.permissions.query({ name: 'geolocation' }); if (s.state === 'granted') locate(true); } catch { }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
