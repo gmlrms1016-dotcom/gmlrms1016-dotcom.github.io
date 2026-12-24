@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.4', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.5', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -240,7 +240,7 @@ function ads() { // 광고 자리가 새로 생기면 애드핏을 한 번 부�
   const n = [...document.querySelectorAll('.kakao_ad_area:not([data-on])')]; if (!n.length) return; n.forEach(e => { e.dataset.on = 1; }); const s = document.createElement('script'); s.async = true; s.src = 'https://t1.daumcdn.net/kas/static/ba.min.js'; document.body.append(s);
 }
 let LATE = [];
-function late() { if (!map || !kakao.maps.services) return; const S = kakao.maps.services, G = new S.Geocoder(); let n = LATE.length; LATE.forEach(p => G.addressSearch(full(p), (r, ok) => { if (ok === S.Status.OK && r.length) { p.y = +r[0].y; p.x = +r[0].x; P.push(p); if (cur === p && !rt) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } } if (!--n) { pins(); if (!cur) draw(true); } })); }
+function late() { if (!map || !kakao.maps.services) return; const S = kakao.maps.services, G = new S.Geocoder(); let n = LATE.length, T; LATE.forEach(p => G.addressSearch(full(p), (r, ok) => { if (ok === S.Status.OK && r.length) { p.y = +r[0].y; p.x = +r[0].x; P.push(p); if (cur === p && !rt) { const y = $('#body').scrollTop; detail(p); $('#body').scrollTop = y; } } clearTimeout(T); T = setTimeout(() => { pins(); if (!cur) draw(true); }, --n ? 150 : 0); })); }   // 하나가 늦어도 온 것부터 목록 · 지도에
 const got = {}; let deepQ = '';                          // 동물병원 · 약국 · 용품샵 … 는 고르거나 찾을 때만 받음
 function need(c) {
   if (!FAR.includes(c) || got[c]) return got[c] || Promise.resolve();
