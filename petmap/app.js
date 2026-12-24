@@ -1,6 +1,7 @@
 'use strict';
 (() => {
-const VER = '3.2.0', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.2.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+{ const m = /[?&]p=(\w+)/.exec(location.search); if (m) try { history.replaceState(null, '', location.pathname + '#' + m[1]); } catch { } }   // 카카오톡 안에서 크롬으로 넘어올 때: 보던 가게 그대로
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -60,6 +61,14 @@ const LS = {
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), AND = /Android/.test(UA);
 const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const PLAY = AND && (() => { try { if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('petmap.play', 1); return !!sessionStorage.getItem('petmap.play'); } catch { return false; } })();   // 플레이 스토어 앱으로 열었는지
+// 홈 화면에 추가: 크롬이 “설치할 수 있음” 을 알려 주면 방법을 읽을 것 없이 단추 한 번으로 (그 전이나 다른 브라우저는 방법 창)
+// 카카오톡 안에서 열린 화면은 홈 화면에 추가가 안 되고 저장한 것도 따로 남음 → 브라우저로 옮겨 가게 (안 넘어가면 손으로 하는 방법)
+let inst = null; const KT = /KAKAOTALK/i.test(UA), tipB = () => KT ? '열기' : inst ? '추가' : '방법', addBtn = () => { const b = document.querySelector('.tip [data-act=how]'); if (b) b.textContent = tipB(); };
+const outUrl = () => { const u = location.origin + location.pathname, h = location.hash; return IOS ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u + h) : `intent://${u.replace(/^https?:\/\//, '')}${/^#\w+$/.test(h) ? '?p=' + h.slice(1) : ''}#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end`; };
+const goOut = () => { location.href = outUrl(); setTimeout(() => { if (!document.hidden) dlg(HOW()); }, 1500); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; addBtn(); });
+addEventListener('appinstalled', () => { inst = null; LS.set('tip', 1); document.querySelector('.tip')?.remove(); toast('홈 화면에 애견동반을 추가했어요'); });
+const addHome = async () => { if (KT) return goOut(); const e = inst; if (!e) return dlg(HOW()); inst = null; addBtn(); try { await e.prompt(); } catch { dlg(HOW()); } };
 const WIDE = matchMedia('(min-width:860px)');
 
 let wide = false, P = [], ID = new Map(), DAY = '', map = null, me = null, cat = 'food', VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
@@ -141,7 +150,7 @@ function draw(keep) {
   const name = only ? '이 자리에 있는 곳' : q ? `‘${q}’` : cat === 'fav' ? '저장한 곳' : map ? '이 화면에' : '전국';
   const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length > 1 && mineD ? ' · 가까운 순' : ''}${fn() && !only ? ` · 조건 ${fn()}개` : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
-  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>${T}</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${T}', IOS ? '홈 화면에 추가해 두면 저장한 곳이 안 지워져요' : '홈 화면에 추가하면 앱처럼 열려요').replace('${X}', ic('close'));
+  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>${T}</span><button type="button" data-act="how">${B}</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${B}', tipB()).replace('${T}', KT ? '카카오톡 안에서 열렸어요. 브라우저로 열면 앱처럼 쓸 수 있어요' : IOS ? '홈 화면에 추가해 두면 저장한 곳이 안 지워져요' : '홈 화면에 추가하면 앱처럼 열려요').replace('${X}', ic('close'));
   if (cat === 'v' && FLT.has('open') && !only) h += `<p class="sm" style="margin:0 4px 9px">병원 시간은 2022년 11월에 조사한 거라 바뀌었을 수 있어요. <b>가기 전에 꼭 전화</b>해 주세요.</p>`;
   if (FLT.has('open') && !FAR.includes(cat) && !only) { FLT.delete('open'); const n = shown().filter(x => !openAt(x[1])).length; FLT.add('open'); if (n) h += `<p class="sm" style="margin:0 4px 9px">영업시간을 모르는 ${n.toLocaleString()}곳은 빠져 있어요.</p>`; }
   if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">' + ic('locate') + '내 주변에서 찾기</button>';
@@ -653,8 +662,8 @@ function locBtn() { const b = $('#locate'); $('#locate span').innerHTML = ic(nav
 
 /* ───────── 안내 창 ───────── */
 function dlg(h, c) { $('#dlgbody').innerHTML = h; const d = $('#dlg'); d.className = c || ''; $('#dlgx').textContent = '닫기'; if (!d.open) d.showModal(); $('#dlgbody').focus({ preventScroll: true }); d.scrollTop = 0; sync(); }
-const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
-const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
+const HOW = () => KT ? `<h2>${IOS ? '사파리' : '크롬'}에서 열기</h2><ol>${IOS ? '<li>카카오톡 화면의 <b>공유</b> 버튼을 눌러요.</li><li><b>사파리(Safari)</b>를 골라요.</li>' : '<li>화면 오른쪽 아래 <b>⋮</b> 를 눌러요.</li><li><b>다른 브라우저로 열기</b>를 눌러요.</li>'}</ol><p class="sm">카카오톡 안에서 저장한 곳은 브라우저로 옮겨지지 않아요.</p>` : IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에서 이 화면을 열어요.</li><li>주소창 왼쪽의 <b>≡</b> 를 누르고 <b>공유</b>를 눌러요. (아래에 네모와 화살표 모양 버튼이 보이면 그걸 바로 눌러요.)</li><li><b>더 보기 ∨</b> 를 누르고 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝이에요.</li></ol>' : '<h2>홈 화면에 추가하기</h2><ol><li>크롬 오른쪽 위 <b>⋮</b> 를 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li></ol>';
+const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', KT ? '브라우저로 열기' : '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
 <h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>행정안전부 「착한가격업소」 — ‘반려동물 동반’ 으로 적힌 식당 · 카페와 대표 메뉴</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>음식점 · 카페 영업시간: 한국관광공사 대한민국 구석구석, 서울관광재단, 대구푸드</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
 ${SHP ? `<h3>가 봤어요 함께 나누기</h3><div id="shi">${SHI()}</div>` : ''}
@@ -692,7 +701,7 @@ $('#body').onclick = async e => {
   switch (d.act) {
     case 'deep': { const s = q; b.disabled = true; await Promise.all([...FAR].map(need)); if (q !== s) return; deepQ = q; last = ''; pins(); draw(); const a = hits(); if (a.length) fit(a.slice(0, 60)); return; }
     case 'more': more += 60; return draw(true);
-    case 'how': return dlg(HOW());
+    case 'how': return addHome();
     case 'tipx': LS.set('tip', 1); last = ''; return draw(true);
     case 'place': return place();
     case 'delpic': return delPhoto(cur.id);
@@ -1050,7 +1059,7 @@ let qk = '', qo = null; function quick(off) {   // qo = 날씨 단추가 끼어�
 }
 const again = () => { if (cur && !rt) { const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; } };   // 열린 가게를 보던 자리 그대로 다시 그림
 const DO = {
-  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: () => dlg(HOW()), shyes: shYes, shno: v => { LS.set('share', 0); shBack(v); }, share: shFlip, unshare: () => dlg(SHDEL(), 'f'), shdel: shDel, info: () => dlg(INFO()),
+  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: addHome, shyes: shYes, shno: v => { LS.set('share', 0); shBack(v); }, share: shFlip, unshare: () => dlg(SHDEL(), 'f'), shdel: shDel, info: () => dlg(INFO()),
   walksee: i => walkSee(+i), walkdel: i => { const W = walks(), o = wkS[+i] || {}, k = W.findIndex(w => w.t === o.t && w.m === o.m && w.s === o.s); if (k < 0) return walkUi(); W.splice(k, 1); const kept = LS.set('walks', W); walkUi(); if (kept) toast('산책 기록을 지웠어요'); },
   seg: (v, b) => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)),
   dogdel: async () => { my = null; LS.set('dog', null); FLT.delete('dog'); for (const k of ['#dog', '#vac']) await delPhoto(k); face(); $('#dlg').close(); reFlt(); again(); toast('강아지 정보를 지웠어요'); },
