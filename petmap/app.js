@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.1.5', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.1.6', SITE = 'https://gmlrms1016-dotcom.github.io';
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
   h: { n: '숙소', i: 'hotel', col: '#2C6BAE' }, o: { n: '나들이', i: 'tree', col: '#2E7B4E' }, v: { n: '동물병원', i: 'vet', col: '#C4324C' },
@@ -36,9 +36,25 @@ function logo(p) {
   return pic ? `<span class="em pic" aria-hidden="true"><img src="${esc(pic)}" alt="" loading="lazy"><i>${ic(emo(p))}</i></span>` : `<span class="em" aria-hidden="true">${ic(emo(p))}</span>`;
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 저장 — 크롬은 localStorage 를 1분쯤 모았다가 디스크에 써서, 저장하고 곧 나간 앱이 꺼지면 사라짐 (안드로이드에서 확인).
+   그래서 IndexedDB 에도 그 자리에서 적고(날씨만 빼고), 켤 때 두 곳 중 더 새 것을 씀 */
+let kdb = null, kt = 0, kp = false, stuck = false;          // stuck = 이 브라우저는 저장이 막혀 있음
+const kbox = () => kdb ||= new Promise((ok, no) => { const r = indexedDB.open('petmap-keep', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { r.result.onclose = () => { kdb = null; }; ok(r.result); }; r.onerror = () => no(r.error); });
+function keep(k, j) {
+  const t = kt = Math.max(Date.now(), kt + 1); try { localStorage.setItem('petmap.t.' + k, t); } catch { }
+  kbox().then(d => d.transaction('kv', 'readwrite').objectStore('kv').put({ j, t }, k)).catch(() => { kdb = null; });
+  if (!kp && navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) { kp = true; navigator.storage.persist().catch(() => { }); }   // 폰 저장 공간이 모자라도 지우지 말아 달라고 (파이어폭스는 창이 떠서 빼 둠)
+}
+async function unkeep() { // 바뀐 것이 있으면 true
+  const o = (await kbox()).transaction('kv').objectStore('kv'), [K, V] = await Promise.all([o.getAllKeys(), o.getAll()].map(r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }))); let ch = false;
+  for (const k of new Set([...K, ...Object.keys(localStorage).filter(x => /^petmap\.(?!t\.|wx$)/.test(x)).map(x => x.slice(7))])) {
+    const a = V[K.indexOf(k)], j = localStorage.getItem('petmap.' + k), t = +localStorage.getItem('petmap.t.' + k) || 0; kt = Math.max(kt, t, a ? a.t : 0);
+    if (a && a.t > t) { localStorage.setItem('petmap.t.' + k, a.t); if (a.j !== j) { localStorage.setItem('petmap.' + k, a.j); ch = true; } } else if (j !== null && (!a || a.j !== j)) keep(k, j);
+  } return ch;
+}
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('petmap.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('petmap.' + k, JSON.stringify(v)); return true; } catch { toast('저장 공간이 막혀 있어서 저장하지 못했어요'); return false; } },
+  set(k, v) { const j = JSON.stringify(v); try { localStorage.setItem('petmap.' + k, j); } catch { stuck = true; toast('저장 공간이 막혀 있어서 저장하지 못했어요'); return false; } if (k !== 'wx') keep(k, j); return true; },
   list(k) { const v = LS.get(k, []); return Array.isArray(v) ? v : []; }, map(k) { const v = LS.get(k, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
 };
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), AND = /Android/.test(UA);
@@ -46,11 +62,17 @@ const APP = matchMedia('(display-mode: standalone)').matches || navigator.standa
 const PLAY = AND && (() => { try { if (document.referrer.startsWith('android-app://')) sessionStorage.setItem('petmap.play', 1); return !!sessionStorage.getItem('petmap.play'); } catch { return false; } })();   // 플레이 스토어 앱으로 열었는지
 const WIDE = matchMedia('(min-width:860px)');
 
-let wide = false, P = [], ID = new Map(), DAY = '', map = null, me = null, cat = LS.get('cat', 'food'), VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
+let wide = false, P = [], ID = new Map(), DAY = '', map = null, me = null, cat = 'food', VDAY = '', q = '', cur = null, only = null, more = 40, pin = null, meDot = null, fixed = false;
 const okId = k => typeof k === 'string' && /^[a-zA-Z]\w{3,24}$/.test(k), okSeen = v => !!v && Object.hasOwn(VISIT, v.r) && /^\d{4}-\d\d-\d\d$/.test(v.t);
-let fav = Object.fromEntries(Object.entries(LS.map('fav')).filter(([k, v]) => okId(k) && v)), seen = Object.fromEntries(Object.entries(LS.map('seen')).filter(([k, v]) => okId(k) && okSeen(v)));
-let my = null, crs = null, wx = LS.get('wx', null), wk = LS.get('walk', null); const FLT = new Set(LS.list('flt').filter(k => ['dog', 'in', 'cart', 'park', 'free', 'reg'].includes(k)));   // 우리 강아지 · 오늘의 코스 · 날씨 · 산책 중 · 켜 둔 조건 (지금 열린 곳 조건은 켤 때마다 끔)
-if (!Object.hasOwn(CAT1, cat)) cat = 'food'; if (!wx || !Array.isArray(wx.h)) wx = null; if (!wk || !Array.isArray(wk.p) || !(wk.t > 0) || !(wk.m >= 0)) wk = null; else wk.l = wk.l > 0 ? wk.l : wk.t;
+let fav = {}, seen = {}, my = null, wk = null, crs = null, wx = LS.get('wx', null); const FLT = new Set();   // 우리 강아지 · 오늘의 코스 · 날씨 · 산책 중 · 켜 둔 조건 (지금 열린 곳 조건은 켤 때마다 끔)
+if (!wx || !Array.isArray(wx.h)) wx = null;
+function mine() { // 저장해 둔 내 것 읽기 (켤 때 · IndexedDB 에서 되살렸을 때)
+  cat = LS.get('cat', 'food'); if (!Object.hasOwn(CAT1, cat)) cat = 'food'; FLT.clear(); for (const k of LS.list('flt')) if (['dog', 'in', 'cart', 'park', 'free', 'reg'].includes(k)) FLT.add(k); own();
+}
+function own() { // 저장한 곳 · 가 봤어요 · 강아지 · 산책
+  fav = Object.fromEntries(Object.entries(LS.map('fav')).filter(([k, v]) => okId(k) && v)); seen = Object.fromEntries(Object.entries(LS.map('seen')).filter(([k, v]) => okId(k) && okSeen(v))); my = dogOk(LS.get('dog', null));
+  wk = LS.get('walk', null); if (!wk || !Array.isArray(wk.p) || !(wk.t > 0) || !(wk.m >= 0)) wk = null; else wk.l = wk.l > 0 ? wk.l : wk.t;
+}
 
 /* ───────── 작은 도구 ───────── */
 const norm = s => String(s).normalize('NFKC').toLowerCase().replace(/[\s()\[\]·.,'"&\-_/]/g, '');
@@ -58,7 +80,7 @@ const dist = (a, b) => { const r = Math.PI / 180, x = (b.x - a.x) * r * Math.cos
 const km = m => m < 995 ? Math.max(10, Math.round(m / 10) * 10) + 'm' : (m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)) + 'km';
 const area = p => p.a.split(' ').slice(0, 3).filter((t, i) => !i || /[시군구]$/.test(t)).join(' ') + (p.d ? ' ' + p.d : '');
 const day = d => { const t = String(d).replace(/\D/g, ''); return t.slice(0, 4) + '.' + t.slice(4, 6) + '.' + t.slice(6, 8); };
-let tt; function toast(s) { const t = $('#toast'), d = $('#dlg'), b = d.open ? d : document.body; if (t.parentNode !== b) b.append(t); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+let tt; function toast(s) { const t = $('#toast'), d = $('#dlg'), b = d.open ? d : document.body; if (t.parentNode !== b) b.append(t); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), Math.max(2600, s.length * 100)); }
 
 /* ───────── 거르기 ───────── */
 let sub = null;                                         // 'o:바다' 같은 세부 종류의 정규식
@@ -119,7 +141,7 @@ function draw(keep) {
   const name = only ? '이 자리에 있는 곳' : q ? `‘${q}’` : cat === 'fav' ? '저장한 곳' : map ? '이 화면에' : '전국';
   const t = `${esc(name)} <small>${a.length.toLocaleString()}곳${q && wide ? ' · 전체에서 찾음' : a.length > 1 && mineD ? ' · 가까운 순' : ''}${fn() && !only ? ` · 조건 ${fn()}개` : ''}</small>`;
   if (!cur) $('#title').innerHTML = t;
-  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>홈 화면에 추가하면 앱처럼 열려요</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${X}', ic('close'));
+  if (!APP && (IOS || AND) && !LS.get('tip', 0) && !q && !only) h += '<div class="tip">${TIP}<span>${T}</span><button type="button" data-act="how">방법</button><button type="button" data-act="tipx" aria-label="안내 닫기">${X}</button></div>'.replace('${TIP}', ic('addhome')).replace('${T}', IOS ? '홈 화면에 추가해 두면 저장한 곳이 안 지워져요' : '홈 화면에 추가하면 앱처럼 열려요').replace('${X}', ic('close'));
   if (cat === 'v' && FLT.has('open') && !only) h += `<p class="sm" style="margin:0 4px 9px">병원 시간은 2022년 11월에 조사한 거라 바뀌었을 수 있어요. <b>가기 전에 꼭 전화</b>해 주세요.</p>`;
   if (FLT.has('open') && !FAR.includes(cat) && !only) { FLT.delete('open'); const n = shown().filter(x => !openAt(x[1])).length; FLT.add('open'); if (n) h += `<p class="sm" style="margin:0 4px 9px">영업시간을 모르는 ${n.toLocaleString()}곳은 빠져 있어요.</p>`; }
   if (!me && map && !q && !only && cat !== 'fav' && !LS.get('nogeo', 0)) h += '<button type="button" class="big near" data-act="locate">' + ic('locate') + '내 주변에서 찾기</button>';
@@ -558,28 +580,37 @@ async function place(a) { // 검색한 이름 근처로: 시 · 군 · 구 → �
 }
 
 /* ───────── 내 위치 ───────── */
-function askPlay() { // 플레이 스토어 앱: 권한 창을 앱이 직접 띄움 (petmap://locate) → 창이 닫히면 이어서
-  return new Promise(ok => { let t = 0; const go = () => { clearTimeout(t); removeEventListener('focus', go); setTimeout(ok, 250); }; addEventListener('blur', () => addEventListener('focus', go), { once: true }); t = setTimeout(go, 60000); setTimeout(() => { if (document.hasFocus()) go(); }, 2500); location.href = 'intent://locate#Intent;scheme=petmap;package=io.github.gmlrms1016.petmap;end'; });
+function askPlay(exact) { // exact = 산책: ‘대략적인 위치’만 허용한 사람에게 ‘정확한 위치’ 창 / 플레이 스토어 앱: 권한 창을 앱이 직접 띄움 (petmap://locate) → 창이 닫히면 이어서 · 안내 창을 닫으며 기록을 되돌리는 중이면 끝난 뒤에 (겹치면 권한 창이 안 열릴 수 있음)
+  return new Promise(ok => { let t = 0; const go = () => { clearTimeout(t); removeEventListener('focus', go); setTimeout(ok, 250); }, fire = () => {
+    if (going) return setTimeout(fire, 60); addEventListener('blur', () => addEventListener('focus', go), { once: true }); t = setTimeout(go, 60000); setTimeout(() => { if (document.hasFocus()) go(); }, 2500); location.href = `intent://locate${exact ? '?exact=1' : ''}#Intent;scheme=petmap;package=io.github.gmlrms1016.petmap;end`;
+  }; setTimeout(fire, 80); });
+}
+function hear(ok, no) { // 위치 계속 받기 — 신호가 한 번 끊긴 뒤 폰이 영영 조용한 일이 있어서(안드로이드 앱에서 확인), 35초 넘게 소식이 없으면 새로 물어봄
+  const g = navigator.geolocation; let w, t; const on = () => { t = Date.now(); w = g.watchPosition(r => { t = Date.now(); ok(r); }, no, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }); };
+  on(); const I = setInterval(() => { if (!document.hidden && Date.now() - t > 35000) { g.clearWatch(w); on(); } }, 5000); return () => { clearInterval(I); g.clearWatch(w); };
 }
 async function locate(quiet, keep) { // keep = 길찾기 때문에 내 위치만 필요할 때 (보던 지도 · 코스는 그대로)
-  if (PLAY && !quiet && !LS.get('geo', 0)) await askPlay();
-  return new Promise(done => locate1(quiet, done, keep));
+  let ask = PLAY && !quiet; if (ask && !LS.get('geo', 0)) { ask = false; await askPlay(); }
+  if (await new Promise(done => locate1(quiet, done, keep, ask)) === 'ask') { await askPlay(); await new Promise(done => locate1(quiet, done, keep)); }   // 앱: 전에 받은 허용이 풀렸으면(이번만 허용 · 앱을 다시 깖) 권한 창부터 다시
 }
 const FAKE = location.hostname === 'localhost' && /[?&]me=([\d.]+),([\d.]+)/.exec(location.search);   // 시험용: localhost 에서 ?me=37.5,127.0
-function locate1(quiet, done, keep) {
+function geoOff(more) { // 위치를 거부했을 때 (more = 산책처럼 덧붙일 말)
+  LS.set('geo', 0); LS.set('nogeo', 1); last = ''; if (!cur) draw(true); $('#toast').classList.remove('on');   // 방금 뜬 “산책 시작!” 은 내리고 까닭만
+  dlg(`<h2>위치 권한이 꺼져 있어요</h2>${more ? `<p>${more}</p>` : ''}${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : PLAY ? '<p>폰 <b>설정 → 애플리케이션 → 애견동반 → 권한 → 위치</b>에서 <b>앱 사용 중에만 허용</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`);
+}
+function locate1(quiet, done, keep, ask) {
   if (!navigator.geolocation) { if (!quiet) toast('이 기기에서는 위치를 쓸 수 없어요'); return done(); }
   const b = $('#locate'), at1 = () => map && map.getCenter().toString() + map.getLevel(), was = at1(); b.classList.add('wait');
   (FAKE ? f => f({ coords: { latitude: +FAKE[1], longitude: +FAKE[2] } }) : (...a) => navigator.geolocation.getCurrentPosition(...a))(r => {
     b.classList.remove('wait'); const at0 = { y: r.coords.latitude, x: r.coords.longitude };
     LS.set('geo', 1); if (P.length && P.every(p => dist(at0, p) > 60000)) { if (!quiet) toast('지금 있는 곳 근처에는 아직 없어요'); return done(); }
     b.classList.add('on'); me = at0; meT = Date.now(); const stay = keep || quiet && (cur || crs || q || only || at1() !== was); if (!stay) out(); LS.set('nogeo', 0); weather();
-    if (map) { const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setMap(null); const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 8, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); if (!stay) goTo(at, 5); }
+    if (map) { const at = meAt(r.coords); if (!stay) goTo(at, 5); }
     if (cur && !rt) detail(cur); else if (!cur) draw(); done();
   }, e => {
-    b.classList.remove('wait'); done(); if (e.code === 1) LS.set('geo', 0); if (quiet) return;
-    if (e.code === 1) { LS.set('nogeo', 1); last = ''; if (!cur) draw(true); }
-    if (e.code === 1) dlg(`<h2>위치 권한이 꺼져 있어요</h2>${IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>앱을 사용하는 동안</b>으로 바꿔 주세요.</p>' : PLAY ? '<p>폰 <b>설정 → 애플리케이션 → 애견동반 → 권한 → 위치</b>에서 <b>앱 사용 중에만 허용</b>으로 바꿔 주세요.</p>' : '<p>브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.</p>'}<p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
-  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    b.classList.remove('wait'); if (e.code === 1) LS.set('geo', 0); if (e.code === 1 && ask) return done('ask'); done(); if (quiet) return;
+    if (e.code === 1) geoOff(); else toast('위치를 못 찾았어요. 잠시 뒤에 다시 눌러 주세요');
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: quiet ? 60000 : 5000 });
 }
 
 /* ───────── 나침반 모드 — 현위치 단추를 한 번 더 누르면 폰이 보는 쪽이 위로 오게 지도를 돌림 ─────────
@@ -595,7 +626,10 @@ function turnLay() { // 돌려도 귀퉁이가 비지 않게 정사각형으로 
   const k = M.children[1]; if (k) Object.assign(k.style, { left: r - x + (WIDE.matches ? 400 : 0) + 'px', bottom: r - (bot - y) + 4 + 'px' });
 }
 function spin(h) { if (!nav || h === null) return; const d = ((h - nav.h + 540) % 360) - 180; nav.h += nav.n++ ? d * .22 : d; if (!nav.f) nav.f = requestAnimationFrame(() => { if (!nav) return; nav.f = 0; $('#map').style.setProperty('--hd', nav.h.toFixed(1)); if (Math.abs(nav.h - laid) > 20) marks(); }); }
-function meAt(c) { me = { y: c.latitude, x: c.longitude }; meT = Date.now(); const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) meDot.setPosition(at); return at; }
+function meAt(c) { // 파란 점을 그 자리로 (처음이면 만듦)
+  me = { y: c.latitude, x: c.longitude }; meT = Date.now(); const at = new kakao.maps.LatLng(me.y, me.x); if (meDot) { meDot.setPosition(at); return at; }
+  const e = document.createElement('div'); e.className = 'me'; meDot = new kakao.maps.CustomOverlay({ position: at, content: e, zIndex: 8, xAnchor: .5, yAnchor: .5 }); meDot.setMap(map); $('#locate').classList.add('on'); return at;
+}
 async function compass() {
   const D = window.DeviceOrientationEvent; if (!D) return toast('이 기기는 방향을 알려 주지 않아요');
   if (D.requestPermission) { let ok = ''; try { ok = await D.requestPermission(); } catch { } if (ok !== 'granted') return dlg('<h2>방향을 쓸 수 없어요</h2><p>폰이 보는 방향을 알려면 <b>동작 및 방향 접근</b>을 허용해야 해요. 앱을 완전히 껐다 켠 뒤 다시 누르고 <b>허용</b>을 골라 주세요.</p>'); }
@@ -603,7 +637,7 @@ async function compass() {
   nav = { h: 0, n: 0, ok: 0, f: 0, off: [] }; M.classList.add('turn'); M.style.setProperty('--hd', 0); map.setDraggable(false); map.setZoomable(false); turnLay();
   const add = (t, n, f, o) => { t.addEventListener(n, f, o); nav.off.push(() => t.removeEventListener(n, f, o)); };
   add(window, 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', on);
-  if (!FAKE) { const w = navigator.geolocation.watchPosition(r => { if (nav) map.setCenter(meAt(r.coords)); }, () => { }, { enableHighAccuracy: true, maximumAge: 2000 }); nav.off.push(() => navigator.geolocation.clearWatch(w)); }
+  if (!FAKE) nav.off.push(hear(r => { if (nav) map.setCenter(meAt(r.coords)); }, () => { }));
   let t0 = null; const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);   // 한 손가락으로 밀면 북쪽 위로 돌아가고, 두 손가락은 확대
   add(M, 'touchstart', e => { t0 = e.touches.length > 1 ? { g: gap(e.touches) } : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
   add(M, 'touchmove', e => { if (!t0) return; if (t0.g && e.touches.length > 1) { const k = gap(e.touches) / t0.g; if (k > 1.4 || k < .7) { map.setLevel(Math.min(9, Math.max(1, map.getLevel() + (k > 1 ? -1 : 1)))); map.setCenter(new kakao.maps.LatLng(me.y, me.x)); t0.g = gap(e.touches); } } else if (!t0.g && Math.hypot(e.touches[0].clientX - t0.x, e.touches[0].clientY - t0.y) > 14) compassOff(); }, { passive: true });
@@ -622,7 +656,7 @@ const HOW = () => IOS ? '<h2>홈 화면에 추가하기</h2><ol><li>사파리에
 const INFO = () => { const n = f => P.filter(f).length.toLocaleString(); return `<h2>애견동반</h2><div class="grid">${[['dog', 'dog', '우리 강아지'], ['walkui', 'walk', '산책 기록'], ['bak', 'swap', '기록 옮기기'], ...(APP ? [['course', 'course', '오늘의 코스']] : [['how', 'addhome', '홈 화면에 추가']])].map(([d, i, n]) => `<button type="button" data-do="${d}"><span class="em">${ic(i)}</span>${n}</button>`).join('')}</div><p>강아지랑 같이 들어갈 수 있는 곳을 모은 지도예요. <b>전국</b>을 볼 수 있어요.</p><p>먹는 곳 <b>${n(p => EAT.includes(p.c))}곳</b> · 숙소 <b>${n(p => p.c === 'h')}곳</b> · 나들이 <b>${n(p => p.c === 'o')}곳</b> · 동물병원 · 동물약국 · 용품샵까지 모두 <b>2만여 곳</b></p>
 <h3>이렇게 봐 주세요</h3><ul><li><b>식약처 등록</b>: 사장님이 구청 · 시청에 반려동물 동반 음식점으로 등록한 곳이에요.</li><li><b>개모차 · 이동장</b>: 강아지를 태우거나 넣으면 들어갈 수 있는 곳이에요.</li><li>조건이 바뀌었을 수 있으니 처음 가는 곳은 미리 확인하는 게 좋아요.</li></ul>
 <h3>자료</h3><p>정부 기관이 만든 앱이 아니고, 공개된 자료를 모아 보여 줘요.</p><ul><li>식품의약품안전처 식품안전나라 「반려동물 동반출입 음식점」 (${day(DAY)} 명단)</li><li>한국관광공사 「반려동물 동반여행 서비스」</li><li>행정안전부 「착한가격업소」 — ‘반려동물 동반’ 으로 적힌 식당 · 카페와 대표 메뉴</li><li>한국문화정보원 「전국 반려동물 동반 가능 문화시설 위치 데이터」 — 펜션 · 공원 · 박물관, 병원 · 약국 영업시간</li><li>음식점 · 카페 영업시간: 한국관광공사 대한민국 구석구석, 서울관광재단, 대구푸드</li><li>위치 · 업종 · 병원 · 약국 · 용품샵: 소상공인시장진흥공단 상가정보, 서울 열린데이터광장 음식점 인허가</li><li>주차: 가게 홈페이지 등 공개된 글, 한국관광공사, 한국문화정보원 (2022.11), 행정안전부 착한가격업소, 지방자치단체 자료, 국토교통부 건축물대장 (2026.11)</li><li>근처 주차장 요금: 전국주차장정보표준데이터 (2026)</li><li>지도 · 전화 · 근처 주차장: 카카오맵</li><li>앱 안 길찾기: © OpenStreetMap 기여자</li><li>산책 날씨: MET Norway (노르웨이 기상청)</li></ul>
-<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
+<h3>내 정보</h3><p>내 위치는 이 앱이 따로 모으지 않아요. 저장 · 방문 · 산책 기록, 강아지 정보와 사진은 이 폰에만 있어요.${AND ? ' 앱을 지워도 크롬에 남을 수 있어요.' : IOS && !APP ? ' 사파리로만 쓰면 한동안 안 열었을 때 지워질 수 있으니 홈 화면에 추가해 주세요.' : ' 앱을 지우면 같이 지워져요.'}</p><p><a class="lk" style="margin:0;padding:0" href="privacy.html">개인정보처리방침</a></p><p class="sm">버전 ${VER}</p>`; };
 $('#dlgx').onclick = () => $('#dlg').close(); $('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
 $('#info').onclick = () => dlg(INFO());
 
@@ -675,7 +709,7 @@ $('#title').onclick = e => { const b = e.target.closest('#back'); if (!b) return
 $('#body').addEventListener('error', e => { if (e.target.tagName === 'IMG') { const f = e.target.closest('figure'); if (f) f.remove(); else e.target.remove(); } }, true);
 
 /* 켜 둔 앱으로 돌아왔을 때 새 버전이 있으면 새로 엶 (가게 · 찾기 · 코스 · 산책 · 적는 중일 때는 그대로) */
-let hid = 0;
+let hid = 0, booted = false;                                 // booted = 처음 켜기가 끝났는지
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { hid = Date.now(); return; }
   const busy = () => cur || q || crs || wk || $('#dlg').open; if (!hid || Date.now() - hid < 60000 || busy()) return;
@@ -862,32 +896,40 @@ function drawCrs() {
 
 /* 산책 기록 — 화면을 켜 둔 동안 걸은 길 */
 const walks = () => LS.list('walks').filter(w => w && w.t > 0 && w.m >= 0 && Array.isArray(w.p)), span = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; }, far = m => (m / 1000).toFixed(2) + 'km', wkText = () => wk ? `${span((Date.now() - wk.t) / 1000)} · ${far(wk.m)}` : '';
-let wkW = null, wkI = 0, wkL = [];
+let wkW = null, wkI = 0, wkL = [], wkS = [], wkA = 0;                // wkA = 앱에서 위치 권한 창을 아직 띄울 수 있는지
 function walkOn() { // 이어서 재기 (새로 고침 · 앱을 다시 열었을 때도)
   if (!wk || wkW !== null || !navigator.geolocation) return; awake(1); clearInterval(wkI); wkI = setInterval(() => document.querySelectorAll('.wkt').forEach(e => { e.textContent = wkText(); }), 1000);
-  wkW = navigator.geolocation.watchPosition(r => {
-    const c = r.coords; if (!wk || c.accuracy > 45) return; wk.e = 0; const a = { y: c.latitude, x: c.longitude }, b = wk.p[wk.p.length - 1], now = Date.now(); if (map) { const at = meAt(c); if (follow && !nav && !cur) { goTo(at); follow = true; locBtn(); } }
+  wkW = hear(r => {
+    const c = r.coords; if (!wk) return; if (!stuck && LS.get('walk', {}).t !== wk.t) return other(); if (c.accuracy > 45) return vague(c.accuracy); clearTimeout(wkV); wkV = 0; wk.e = 0; const a = { y: c.latitude, x: c.longitude }, b = wk.p[wk.p.length - 1], now = Date.now(); if (map) { const was = me, at = meAt(c); if (follow && !nav && !cur) { goTo(at, was ? 0 : 3); follow = true; locBtn(); } if (!was) { LS.set('geo', 1); LS.set('nogeo', 0); last = ''; if (!cur) draw(true); weather(); } }
     if (b) { const d = dist({ y: b[0], x: b[1] }, a); if (d < Math.max(7, c.accuracy * .8)) return; if (d / Math.max(1, (now - wk.l) / 1000) > 6 && (wk.j = (wk.j || 0) + 1) < 5) return; if (!wk.j || wk.j < 5) wk.m += d; } // 갑자기 튄 위치는 거리에 안 넣음
     wk.j = 0; wk.l = now; wk.p.push([+a.y.toFixed(5), +a.x.toFixed(5)]); LS.set('walk', wk); wkDraw();
-  }, e => { if (e.code === 1) { toast('위치 권한이 꺼져 있어서 기록할 수 없어요'); walkStop(); } else if (wk && !wk.e) { wk.e = 1; toast('위치를 못 찾고 있어요. 하늘이 보이는 곳에서 잠시 기다려 주세요'); } }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
+  }, e => { if (e.code === 1 && wkA) { wkA = 0; LS.set('geo', 0); wkW(); askPlay().then(() => { wkW = null; walkOn(); }); } else if (e.code === 1) { const w = walkStop(); if (w && w.m >= 30) { walkPut(w, Math.max(1, Math.round((w.l - w.t) / 1000))); geoOff('산책을 멈췄어요. <b>여기까지 걸은 길은 산책 기록에 저장했어요.</b>'); } else geoOff('그래서 산책을 기록할 수 없어요.'); } else if (wk && !wk.e) { wk.e = 1; toast('위치를 못 찾고 있어요. 하늘이 보이는 곳에서 잠시 기다려 주세요'); } });
 }
+let wkV = 0, wkQ = 0; function vague(a) { // 흐릿한 위치만 와서 시작도 못 하고 있으면 12초 뒤 까닭을 알려 줌 (산책마다 한 번 · 재다가 건물에 들어간 건 그냥 둠 · 다른 창에서 적는 중이면 그 창이 닫힌 뒤에) — ‘대략적인 위치’만 허용했거나 건물 안
+  wkQ = a; if (wkV || wk.v) return; wkV = setTimeout(function say() {
+    wkV = 0; if (!wk || wk.v || wk.p.length) return; if ($('#dlg').open) { wkV = setTimeout(say, 2000); return; } wk.v = 1; LS.set('walk', wk); if (wkQ < 500) return toast('위치가 흐릿해서 아직 못 재고 있어요. 하늘이 보이는 곳으로 가면 재기 시작해요');
+    dlg(`<h2>걸은 길을 못 재고 있어요</h2><p>폰이 <b>대략적인 위치</b>만 알려 주고 있어서 그래요.</p>${PLAY ? `<p><b>정확한 위치</b>를 켜면 바로 재기 시작해요.</p><button type="button" class="big" data-do="exact">${ic('locate')} 정확한 위치 켜기</button>` : IOS ? '<p>아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트</b>에서 <b>정확한 위치</b>를 켜 주세요.</p>' : AND ? '<p>폰 <b>설정 → 애플리케이션 → Chrome → 권한 → 위치</b>에서 <b>정확한 위치 사용</b>을 켜 주세요.</p>' : '<p>컴퓨터는 위치를 대강만 알 수 있어요. 산책은 휴대폰으로 재 주세요.</p>'}`, PLAY ? 'f' : '');
+  }, 12000);
+}
+async function walkExact() { $('#dlg').close(); await askPlay(1); if (!wk) return; if (wkW) wkW(); wkW = null; walkOn(); }
 function wkDraw() { if (!map || !wk || wk.p.length < 2) return; wkL.forEach(l => l.setMap(null)); wkL = draw2(wk.p, '#E0572E'); }
-function walkGo() { $('#dlg').close(); if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요'); if (!wk) { wk = { t: Date.now(), l: Date.now(), m: 0, p: [] }; LS.set('walk', wk); } walkOn(); last = ''; quick(); $('#quick').scrollLeft = 0; toast('산책 시작! 화면을 켜 두면 걸은 길이 그려져요'); if (me && map && !nav) { goTo(new kakao.maps.LatLng(me.y, me.x), 3); follow = true; locBtn(); } }
-function walkStop() { if (wkW !== null) navigator.geolocation.clearWatch(wkW); wkW = null; clearInterval(wkI); wkL.forEach(l => l.setMap(null)); wkL = []; const w = wk; wk = null; LS.set('walk', null); awake(0); quick(); return w; }
+async function walkGo() { $('#dlg').close(); if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요'); wkA = PLAY ? 1 : 0; if (wkA && !LS.get('geo', 0)) { wkA = 0; await askPlay(); } if (!wk) { wk = { t: Date.now(), l: Date.now(), m: 0, p: [] }; LS.set('walk', wk); } walkOn(); last = ''; quick(); $('#quick').scrollLeft = 0; toast('산책 시작! 화면을 켜 두면 걸은 길이 그려져요'); if (me && map && !nav) goTo(new kakao.maps.LatLng(me.y, me.x), 3); if (map && !nav) { follow = true; locBtn(); } }   // 내 자리를 아직 몰라도 처음 잡힌 자리로 지도가 옴 (walkOn)
+function walkOff() { if (wkW) wkW(); wkW = null; clearInterval(wkI); clearTimeout(wkV); wkV = 0; wkL.forEach(l => l.setMap(null)); wkL = []; }
+function walkStop() { walkOff(); const w = wk; wk = null; LS.set('walk', null); awake(0); quick(); return w; }
 function walkEnd() {
   const w = walkStop(); if (!w) return; const s = Math.round((Date.now() - w.t) / 1000); if (w.m < 30) { $('#dlg').close(); return toast('걸은 거리가 짧아서 기록하지 않았어요'); }
   walkPut(w, s); walkSee(0, 1);
 }
-function walkPut(w, s) { const n = Math.max(1, Math.ceil(w.p.length / 240)); return LS.set('walks', [{ t: w.t, s, m: Math.round(w.m), p: w.p.filter((x, i) => i % n === 0 || i === w.p.length - 1) }, ...walks()].slice(0, 200)); }
+function walkPut(w, s) { const n = Math.max(1, Math.ceil(w.p.length / 240)), L = walks(), o = L.find(x => x.t === w.t), m = Math.round(w.m); if (o && o.m > m) return true; return LS.set('walks', [{ t: w.t, s, m, p: w.p.filter((x, i) => i % n === 0 || i === w.p.length - 1) }, ...L.filter(x => x !== o)].slice(0, 200)); }   // 같은 산책이 벌써 있으면 긴 쪽 하나만
 function wkOld() { // 끝내기를 잊은 산책 — 마지막으로 움직인 지 3시간이 넘었으면 거기까지만 저장하고 끝냄
   if (!wk || Date.now() - wk.l < 3 * 36e5) return; const w = walkStop(); if (w.m >= 30 && walkPut(w, Math.round((w.l - w.t) / 1000))) toast('지난번 산책을 저장했어요');
 }
 function walkSee(i, done) { // 걸은 길을 지도에
-  const w = walks()[i]; if (!w) return; $('#dlg').close(); out(); if (cur) closeP(); clearRoute(); if (!WIDE.matches) setSnap('half'); draw(true); if (map && w.p.length > 1) { line = draw2(w.p, '#E0572E'); const b = new kakao.maps.LatLngBounds(); w.p.forEach(x => b.extend(new kakao.maps.LatLng(x[0], x[1]))); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40); }
+  const w = done ? walks()[0] : wkS[i]; if (!w) return; $('#dlg').close(); out(); if (cur) closeP(); clearRoute(); if (!WIDE.matches) setSnap('half'); draw(true); if (map && w.p.length > 1) { line = draw2(w.p, '#E0572E'); const b = new kakao.maps.LatLngBounds(); w.p.forEach(x => b.extend(new kakao.maps.LatLng(x[0], x[1]))); map.setBounds(b, 140, 40, WIDE.matches ? 40 : Math.max(60, sheet.offsetHeight - offY - 40), 40); }
   toast(`${done ? '산책 끝! ' : ''}${span(w.s)} · ${far(w.m)}`);
 }
 function walkUi() {
-  const W = walks(), mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const k = W.filter(w => w.t >= +mon), sum = k.reduce((a, w) => a + w.m, 0), D = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${DW[d.getDay()]}요일`; };
+  const W = wkS = walks(), mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const k = W.filter(w => w.t >= +mon), sum = k.reduce((a, w) => a + w.m, 0), D = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${DW[d.getDay()]}요일`; };
   dlg(`<h2>산책 기록</h2>${wk ? `<div class="now"><small>산책 중</small><b class="wkt">${wkText()}</b></div><button type="button" class="big" data-do="walkend">${ic('stop')} 산책 끝내기</button>` : `<div class="now"><small>이번 주</small><b>${k.length ? `${k.length}번 · ${far(sum)}` : '아직 없어요'}</b></div><button type="button" class="big" data-do="walkgo">${ic('play')} 산책 시작</button>`}<p class="sm" style="margin-top:10px">화면을 켜 둔 동안만 걸은 길이 기록돼요. 기록은 이 폰에만 있어요.</p>
   ${W.length ? `<ul class="wl">${W.slice(0, 60).map((w, i) => `<li><button type="button" data-do="walksee" data-v="${i}"><b>${D(w.t)}</b><span>${span(w.s)} · ${far(w.m)}</span></button><button type="button" data-do="walkdel" data-v="${i}" aria-label="${D(w.t)} 산책 지우기">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`, 'f');
 }
@@ -917,22 +959,24 @@ async function bakLoad(file) {
 }
 
 /* 목록 위 바로 가기 줄 */
-let qk = ''; function quick(off) {
+let qk = '', qo = null; function quick(off) {   // qo = 날씨 단추가 끼어들어 단추들이 밀리기 바로 전 자리
   const B = [], H = wxH()[0], S = H && SAY(H); if (wk) B.push(['walkui', 'walk', `산책 중 <b class="wkt">${wkText()}</b>`, 1]); if (cat === 'v') B.push(['night', 'moon', '지금 열려 있을 병원만', FLT.has('open')]);
   if (S) B.push(['wx', SKY(H.s), `<b>${Math.round(H.t)}°</b> ${S[0]}`]); B.push(['course', 'course', '오늘의 코스'], my ? ['pass', 'card', '입장 카드'] : ['dog', 'dog', '우리 강아지 등록']); if (!wk) B.push(['walkui', 'walk', '산책 기록']); if (cat !== 'v') B.push(['night', 'moon', '지금 여는 병원']);
-  const h = off || q || only || cur || cat === 'fav' ? '' : B.map(([d, i, t, on]) => `<button type="button" data-do="${d}"${on ? ' class="on"' : ''}>${ic(i)}<span>${t}</span></button>`).join(''), e = $('#quick'); if (h.replace(/<b class="wkt">[^<]*/, '') !== qk) { qk = h.replace(/<b class="wkt">[^<]*/, ''); e.innerHTML = h; } e.hidden = !h;
+  const h = off || q || only || cur || cat === 'fav' ? '' : B.map(([d, i, t, on]) => `<button type="button" data-do="${d}"${on ? ' class="on"' : ''}>${ic(i)}<span>${t}</span></button>`).join(''), e = $('#quick'); if (h.replace(/<b class="wkt">[^<]*/, '') !== qk) { if (qk && h.includes('data-do="wx"') && !qk.includes('data-do="wx"')) qo = { t: performance.now(), b: [...e.children].map(b => { const r = b.getBoundingClientRect(); return [b.dataset.do, r.left, r.right]; }) }; qk = h.replace(/<b class="wkt">[^<]*/, ''); e.innerHTML = h; } e.hidden = !h;
 }
 const again = () => { if (cur && !rt) { const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; } };   // 열린 가게를 보던 자리 그대로 다시 그림
 const DO = {
-  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: () => dlg(HOW()),
-  walksee: i => walkSee(+i), walkdel: i => { const W = walks(); W.splice(+i, 1); const kept = LS.set('walks', W); walkUi(); if (kept) toast('산책 기록을 지웠어요'); },
+  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: () => dlg(HOW()),
+  walksee: i => walkSee(+i), walkdel: i => { const W = walks(), o = wkS[+i] || {}, k = W.findIndex(w => w.t === o.t && w.m === o.m && w.s === o.s); if (k < 0) return walkUi(); W.splice(k, 1); const kept = LS.set('walks', W); walkUi(); if (kept) toast('산책 기록을 지웠어요'); },
   seg: (v, b) => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)),
   dogdel: async () => { my = null; LS.set('dog', null); FLT.delete('dog'); for (const k of ['#dog', '#vac']) await delPhoto(k); face(); $('#dlg').close(); reFlt(); again(); toast('강아지 정보를 지웠어요'); },
   fltoff: () => { FLT.clear(); reFlt(); }, again: s => { $('#q').value = s; $('#search').requestSubmit(); }, recdel: () => { LS.set('qs', []); LS.set('rec', []); last = ''; draw(true); },
   crsshare: async () => { const s = { title: '오늘의 코스', text: '강아지랑 가는 오늘의 코스\n' + crs.L.map((p, i) => `${i + 1}. ${p.n}`).join('\n'), url: `${SITE}/petmap/#c=${crs.L.map(p => p.id).join('.')}` }; if (navigator.share) { try { await navigator.share(s); } catch { } } else { try { await navigator.clipboard.writeText(s.text + '\n' + s.url); toast('코스를 복사했어요'); } catch { toast(s.url); } } }
 };
 document.addEventListener('click', e => { if (document.activeElement === $('#q') && !e.target.closest('#search')) $('#q').blur(); }, true);   // 검색창 밖을 누르면 자판부터 닫음
-document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) DO[b.dataset.do](b.dataset.v, b); });
+document.addEventListener('click', e => { // 날씨 단추가 늦게 끼어들어 줄이 밀린 바로 그때 눌렀으면, 누르려던(밀리기 전 그 자리에 있던) 단추로
+  const b = e.target.closest('[data-do]'); if (!b) return; const o = qo && e.detail && b.parentNode.id === 'quick' && e.timeStamp - qo.t < 450 && qo.b.find(x => e.clientX >= x[1] && e.clientX <= x[2]); DO[o ? o[0] : b.dataset.do](b.dataset.v, b);
+});
 $('#dlgbody').addEventListener('submit', e => {
   if (e.target.id !== 'dogf') return; e.preventDefault(); const f = e.target, t = f.kg.value.trim().replace(',', '.'), kg = Math.round(parseFloat(t) * 10) / 10; if (t && !(kg > 0 && kg < 100)) { toast('몸무게를 숫자로 적어 주세요 (예: 4.5)'); return f.kg.focus(); }
   const c = f.querySelector('.seg [aria-pressed=true]'); my = dogOk({ n: f.n.value, kg, cart: c ? +c.dataset.v : my ? my.cart : 0, vac: f.vac.value > iso(new Date()) ? '' : f.vac.value }); const kept = LS.set('dog', my); last = ''; again();
@@ -944,13 +988,20 @@ $('#dlgbody').addEventListener('change', async e => {
 });
 $('#dlg').addEventListener('close', () => { afterDog = null; awake(0); if (!$('#dlg').open) document.body.append($('#toast')); sync(); });
 $('#q').addEventListener('blur', () => setTimeout(() => { if (!q && !cur && last.includes('class="rc"')) { last = ''; draw(true); if (!WIDE.matches && snap === 'full') setSnap('half'); } }, 260));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { wkOld(); if (wk || $('#dlg').open && $('#dlgbody .pass')) awake(1); weather(); if (FLT.has('open') && !cur) reFlt(); } });
+function other() { // 저장소가 이 화면이 아는 것과 다르면 다시 읽음 — 화면을 두 개 열어 둔 사람 (안 그러면 저쪽에서 끝낸 산책이 여기서 계속 돌고, 저쪽에서 저장한 별을 여기서 지워 버림)
+  if (stuck) return; const J = () => JSON.stringify([fav, seen, my]), a = J(), w = wk; own(); if (!my && FLT.delete('dog')) chips();
+  if (J() !== a) Promise.all([...new Set(Object.keys(fav).map(k => k[0]))].map(need)).then(() => { last = ''; pins(); face(); if (cur) again(); else draw(true); });
+  if (w && (!wk || wk.t !== w.t)) { walkOff(); if (!wk) awake(0); } if (wk && booted && !document.hidden) { walkOn(); wkDraw(); }
+  if (!w !== !wk) { last = ''; if (!cur) draw(true); } if ($('#dlg').open && $('#dlgbody .now') && (!w !== !wk || JSON.stringify(walks()) !== JSON.stringify(wkS))) walkUi();
+}
+let ot = 0; const others = () => addEventListener('storage', e => { if (e.key === null || /^petmap\.(fav|seen|dog|walks?)$/.test(e.key)) { clearTimeout(ot); ot = setTimeout(other, 80); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { other(); wkOld(); if (wk || $('#dlg').open && $('#dlgbody .pass')) awake(1); weather(); if (FLT.has('open') && !cur) reFlt(); } });
 addEventListener('offline', () => toast('인터넷이 끊겼어요. 목록은 그대로 볼 수 있어요'));
 
 window.petmap = { pk, lots, links, marks, openAt, week, fits, course, hits, get crs() { return crs; }, get my() { return my; }, get mk() { return MK; }, get pool() { return pool; }, get seen() { return seenBox(); }, get places() { return P; }, get map() { return map; }, ver: VER }; // 확인용
 
 /* ───────── 시작 ───────── */
-my = dogOk(LS.get('dog', null));
+mine();
 function sdk() {
   return new Promise((ok, no) => {
     if (!window.KAKAO_KEY) return no(new Error('no key')); const s = document.createElement('script'); s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${window.KAKAO_KEY}&libraries=services&autoload=false`;
@@ -961,17 +1012,20 @@ function size() { const d = document.createElement('div'); d.style.cssText = 'po
 addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(); }); WIDE.addEventListener('change', size);
 (async () => {
   sheet.classList.add('drag'); chips(); size(); requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); setTimeout(() => sheet.classList.remove('drag'), 400);
-  const m = sdk().catch(e => e);
+  const m = sdk().catch(e => e), uk = unkeep().catch(() => false), wait = ms => Promise.race([uk, new Promise(r => setTimeout(r, ms, null))]);
   try {
     const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status); const j = await r.json(); DAY = j.day; P = j.p;
     LATE = P.filter(p => p.q === 2); P = P.filter(p => p.q !== 2);
     for (const p of [...P, ...LATE]) { p.z = norm([p.n, p.a, p.d || '', p.k, CAT[p.c].n, p.c === 'b' ? '베이커리' : ''].join(' ')); ID.set(p.id, p); }
   } catch { $('#title').textContent = '자료를 못 불러왔어요'; $('#list').innerHTML = '<div class="msg"><b>인터넷 연결을 확인해 주세요</b><button type="button" class="big" onclick="location.reload()">다시 불러오기</button></div>'; return; }
+  const k1 = await wait(1200); if (k1) { mine(); chips(); } else if (k1 === null) uk.then(c => { if (c) other(); });   // 늦게 온 답도 오는 대로 화면에 · IndexedDB 가 멈춰 있는 폰에서도 1.2초면 그냥 켬 (자료를 다 읽은 뒤부터 셈 — 느린 폰은 읽는 데만 그만큼 걸림)
   await Promise.all([...new Set([cat, location.hash[1], ...Object.keys(fav).map(k => k[0])])].filter(c => c && FAR.includes(c)).map(need));
   draw(); const e = await m; if (e instanceof Error) { $('#map').classList.add('off'); console.warn('지도', e.message); } else start();
   const id = location.hash.slice(1); if (!history.state || !history.state.L) history.replaceState({ L: [] }, '', location.pathname + location.search); if (ID.has(id)) { openP(id); from0 = null; } else if (/^c=/.test(id)) course(id.slice(2)); else draw();
   await Promise.race([photos(), new Promise(r => setTimeout(r, 1500))]);
-  const go = new URLSearchParams(location.search).get('go'); if (go) { history.replaceState(history.state, '', location.pathname); if (/^(dog|pass|night|walkui|course|bak)$/.test(go)) { if (go === 'course' && !me) await locate(true); DO[go](); } else if (Object.hasOwn(CAT1, go)) { pick(go); if (!me) locate(false); } } wkOld(); if (wk) { walkOn(); wkDraw(); quick(); }
+  const go = new URLSearchParams(location.search).get('go'); if (go) { history.replaceState(history.state, '', location.pathname); if (/^(dog|pass|night|walkui|course|bak)$/.test(go)) { if (go === 'course' && !me) await locate(true); DO[go](); } else if (Object.hasOwn(CAT1, go)) { pick(go); if (!me) locate(false); } } 
+  const on = () => { booted = true; others(); wkOld(); if (wk) { walkOn(); wkDraw(); quick(); } };      // 답이 아직이면 산책만 조금 기다렸다 이어감 (끝낸 산책이 다시 돌지 않게)
+  if (k1 !== null) on(); else wait(4000).then(on);
   if (FLT.has('park') || FLT.has('free')) pk2(); setTimeout(() => { pk2(); more2(); late(); }, 1500);
   try { const s = await navigator.permissions.query({ name: 'geolocation' }); if (s.state === 'granted') locate(true); } catch { }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });

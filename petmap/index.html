@@ -29,6 +29,20 @@
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/750x1334.jpg">
 <link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1260x2736.jpg">
 <link rel="icon" type="image/png" href="icon-192.png">
+<script>
+/* 앱 조각(js · css)을 못 받아도 '불러오는 중…'에 멈춰 있지 않게 : 한 번은 저절로 다시 · 그래도 안 되면 단추 · 느리면 12초 뒤 안내 (앱이 켜지면 앱이 그 자리를 다시 그림) */
+(function () {
+  var bad = 0, S = null; try { S = sessionStorage; S.getItem('re'); } catch (x) { S = null; }
+  function say(t, m) { var a = document.getElementById('title'), b = document.getElementById('list'); if (!a || !b || a.textContent !== '불러오는 중…') return; a.textContent = t; b.innerHTML = '<div class="msg"><b>' + m + '</b><button type="button" class="big" onclick="location.reload()">다시 불러오기</button></div>'; }
+  function end() { if (!window.petmap) say('앱을 다 못 받았어요', '인터넷 연결을 확인해 주세요'); }
+  addEventListener('error', function (e) {
+    var t = e.target; if (!t || !(t.tagName === 'SCRIPT' || t.tagName === 'LINK' && t.rel === 'stylesheet') || (t.src || t.href).indexOf(location.origin + '/')) return;
+    if (bad++) return; if (S && !S.getItem('re')) { S.setItem('re', 1); setTimeout(function () { location.reload(); }, 1500); } else if (document.readyState === 'complete') end(); else addEventListener('load', end);
+  }, true);
+  addEventListener('load', function () { if (S && !bad && window.petmap) S.removeItem('re'); });
+  setTimeout(function () { say('조금 오래 걸리네요', '인터넷이 느린 것 같아요'); }, 12000);
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
