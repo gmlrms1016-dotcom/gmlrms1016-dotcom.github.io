@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.2.1', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.2.2', SITE = 'https://gmlrms1016-dotcom.github.io';
 { const m = /[?&]p=(\w+)/.exec(location.search); if (m) try { history.replaceState(null, '', location.pathname + '#' + m[1]); } catch { } }   // 카카오톡 안에서 크롬으로 넘어올 때: 보던 가게 그대로
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
@@ -599,9 +599,13 @@ function hear(ok, no) { // 위치 계속 받기 — 신호가 한 번 끊긴 뒤
   const g = navigator.geolocation; let w, t; const on = () => { t = Date.now(); w = g.watchPosition(r => { t = Date.now(); ok(r); }, no, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }); };
   on(); const I = setInterval(() => { if (!document.hidden && Date.now() - t > 35000) { g.clearWatch(w); on(); } }, 5000); return () => { clearInterval(I); g.clearWatch(w); };
 }
+const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;   // 켠 뒤 화면을 한 번이라도 눌렀는지
+let geoYes = null; function askTap() { // 앱: 바로 가기로 막 켜서 아직 아무것도 안 누른 화면 — 이때 권한 창을 저절로 열면 크롬이 ‘다른 앱으로 넘겨주고 끝난 화면’ 으로 보고 앱을 뒤로 보내 버림 → 단추를 보여 주고, 누르면 그때 엶
+  return new Promise(ok => { let y = false; geoYes = () => { y = true; $('#dlg').close(); }; dlg(`<h2>위치를 켜면 가까운 곳부터 보여요</h2><p>아래 단추를 누르면 위치를 써도 되는지 폰이 물어봐요.</p><button type="button" class="big" data-do="geo">${ic('locate')} 위치 켜기</button><p>위치를 안 켜도 동네나 역 이름으로 찾을 수 있어요.</p>`, 'f'); $('#dlg').addEventListener('close', () => { geoYes = null; ok(y); }, { once: true }); });
+}
 async function locate(quiet, keep) { // keep = 길찾기 때문에 내 위치만 필요할 때 (보던 지도 · 코스는 그대로)
-  let ask = PLAY && !quiet; if (ask && !LS.get('geo', 0)) { ask = false; await askPlay(); }
-  if (await new Promise(done => locate1(quiet, done, keep, ask)) === 'ask') { await askPlay(); await new Promise(done => locate1(quiet, done, keep)); }   // 앱: 전에 받은 허용이 풀렸으면(이번만 허용 · 앱을 다시 깖) 권한 창부터 다시
+  let ask = PLAY && !quiet; if (ask && touched() && !LS.get('geo', 0)) { ask = false; await askPlay(); }
+  if (await new Promise(done => locate1(quiet, done, keep, ask)) === 'ask') { if (!touched() && !await askTap()) return; await askPlay(); await new Promise(done => locate1(quiet, done, keep)); }   // 앱: 전에 받은 허용이 풀렸으면(이번만 허용 · 앱을 다시 깖) 권한 창부터 다시
 }
 const FAKE = location.hostname === 'localhost' && /[?&]me=([\d.]+),([\d.]+)/.exec(location.search);   // 시험용: localhost 에서 ?me=37.5,127.0
 function geoOff(more) { // 위치를 거부했을 때 (more = 산책처럼 덧붙일 말)
@@ -1059,7 +1063,7 @@ let qk = '', qo = null; function quick(off) {   // qo = 날씨 단추가 끼어�
 }
 const again = () => { if (cur && !rt) { const y = $('#body').scrollTop; detail(cur); $('#body').scrollTop = y; } };   // 열린 가게를 보던 자리 그대로 다시 그림
 const DO = {
-  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: addHome, shyes: shYes, shno: v => { LS.set('share', 0); shBack(v); }, share: shFlip, unshare: () => dlg(SHDEL(), 'f'), shdel: shDel, info: () => dlg(INFO()),
+  dog: () => dlg(DOGF(), 'f'), pass, course: () => course(), wx: wxui, walkui: walkUi, walkgo: walkGo, walkend: walkEnd, exact: walkExact, geo: () => geoYes && geoYes(), night, flt: setFlt, bak: () => dlg(BAK(), 'f'), save: bakSave, how: addHome, shyes: shYes, shno: v => { LS.set('share', 0); shBack(v); }, share: shFlip, unshare: () => dlg(SHDEL(), 'f'), shdel: shDel, info: () => dlg(INFO()),
   walksee: i => walkSee(+i), walkdel: i => { const W = walks(), o = wkS[+i] || {}, k = W.findIndex(w => w.t === o.t && w.m === o.m && w.s === o.s); if (k < 0) return walkUi(); W.splice(k, 1); const kept = LS.set('walks', W); walkUi(); if (kept) toast('산책 기록을 지웠어요'); },
   seg: (v, b) => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)),
   dogdel: async () => { my = null; LS.set('dog', null); FLT.delete('dog'); for (const k of ['#dog', '#vac']) await delPhoto(k); face(); $('#dlg').close(); reFlt(); again(); toast('강아지 정보를 지웠어요'); },
