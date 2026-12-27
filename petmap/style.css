@@ -184,3 +184,9 @@ dialog .wl{list-style:none;margin:12px 0 0;padding:0}.wl li{display:flex;align-i
   .ph img,.em img{filter:brightness(.92)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 첫 화면 맨 아래 — 지역별 목록으로 가는 칸 (검색 로봇도 읽음) */
+#detail:not([hidden])~#about{display:none}
+#list:empty:not([hidden]){min-height:80vh}
+#about{margin-top:22px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;word-break:keep-all}
+#about h1{margin:0 0 6px;font-size:1rem;line-height:1.4}#about h2{margin:14px 0 9px;font-size:0.96875rem}#about p{margin:0;color:var(--sub);font-size:0.875rem}
+#about ul{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}#about a{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 14px;border-radius:22px;background:var(--tile);color:var(--ink);font-size:0.90625rem;font-weight:600;text-decoration:none}#about small{color:var(--sub);font-weight:600}

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gmlrms1016-dotcom.github.io/petmap/sitemap.xml

@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const VER = '3.2.2', SITE = 'https://gmlrms1016-dotcom.github.io';
+const VER = '3.3.0', SITE = 'https://gmlrms1016-dotcom.github.io';
 { const m = /[?&]p=(\w+)/.exec(location.search); if (m) try { history.replaceState(null, '', location.pathname + '#' + m[1]); } catch { } }   // 카카오톡 안에서 크롬으로 넘어올 때: 보던 가게 그대로
 const CAT = {
   c: { n: '카페', i: 'cafe', col: '#8A5A33' }, f: { n: '식당', i: 'dish', col: '#D4502E' }, b: { n: '빵집', i: 'bread', col: '#B96F0C' }, p: { n: '술집', i: 'beer', col: '#6857AE' },
@@ -143,7 +143,7 @@ function row(d, p) {
 }
 let last = '';
 function draw(keep) {
-  sync();
+  sync(); $('#about').hidden = !!(cur || q || only || crs || cat === 'fav' || document.activeElement === $('#q'));   // 지역 목록 칸은 그냥 둘러볼 때만
   const R = !q && !cur && !only && document.activeElement === $('#q') ? RECENT() : ''; quick(R); if (R) { $('#title').textContent = '최근에 찾은 곳'; if (R !== last) { $('#list').innerHTML = last = R; $('#body').scrollTop = 0; } return; }
   if (crs && !cur) return drawCrs();
   const a = shown(), L = $('#list'); let h = '';
@@ -312,8 +312,9 @@ function sync() { // 지금 열린 화면과 기록을 맞춤 (화면의 단추�
     for (; i < W.length; i++) step('pushState', W.slice(0, i + 1));
   });
 }
-async function link(h) { // 앱을 켜 둔 채 가게(#번호) · 코스(#c=…) 링크를 열었을 때
-  const c = /^c=/.test(h); step('replaceState', [c ? 'h' : h]); if ($('#dlg').open) $('#dlg').close(); if (c) await course(h.slice(2)); else { await need(h[0]); if (ID.has(h)) openP(h); else if (cur) closeP(); } sync();
+const openQ = h => { let s = ''; try { s = decodeURIComponent(h).trim().slice(0, 40); } catch { } if (!s) return draw(); if (cat !== 'food') pick('food'); DO.again(s); };   // 지역 페이지의 ‘지도로 보기’ (#q=강원 강릉시) — 그 동네의 모든 곳
+async function link(h) { // 앱을 켜 둔 채 가게(#번호) · 코스(#c=…) · 동네(#q=…) 링크를 열었을 때
+  const c = /^[cq]=/.test(h); step('replaceState', [c ? 'h' : h]); if ($('#dlg').open) $('#dlg').close(); if (h[0] === 'q' && c) openQ(h.slice(2)); else if (c) await course(h.slice(2)); else { await need(h[0]); if (ID.has(h)) openP(h); else if (cur) closeP(); } sync();
 }
 addEventListener('popstate', () => {
   if (going) { clearTimeout(going); going = 0; return sync(); } const h = location.hash.slice(1); if (!history.state && h) return link(h);
@@ -1118,7 +1119,7 @@ addEventListener('resize', () => { if (document.activeElement !== $('#q')) size(
   const k1 = await wait(1200); if (k1) { mine(); chips(); } else if (k1 === null) uk.then(c => { if (c) other(); });   // 늦게 온 답도 오는 대로 화면에 · IndexedDB 가 멈춰 있는 폰에서도 1.2초면 그냥 켬 (자료를 다 읽은 뒤부터 셈 — 느린 폰은 읽는 데만 그만큼 걸림)
   await Promise.all([...new Set([cat, location.hash[1], ...Object.keys(fav).map(k => k[0])])].filter(c => c && FAR.includes(c)).map(need));
   draw(); const e = await m; if (e instanceof Error) { $('#map').classList.add('off'); console.warn('지도', e.message); } else start();
-  const id = location.hash.slice(1); if (!history.state || !history.state.L) history.replaceState({ L: [] }, '', location.pathname + location.search); if (ID.has(id)) { openP(id); from0 = null; } else if (/^c=/.test(id)) course(id.slice(2)); else draw();
+  const id = location.hash.slice(1); if (!history.state || !history.state.L) history.replaceState({ L: [] }, '', location.pathname + location.search); if (ID.has(id)) { openP(id); from0 = null; } else if (/^c=/.test(id)) course(id.slice(2)); else if (/^q=/.test(id)) openQ(id.slice(2)); else draw();
   await Promise.race([photos(), new Promise(r => setTimeout(r, 1500))]);
   const go = new URLSearchParams(location.search).get('go'); if (go) { history.replaceState(history.state, '', location.pathname); if (/^(dog|pass|night|walkui|course|bak)$/.test(go)) { if (go === 'course' && !me) await locate(true); DO[go](); } else if (Object.hasOwn(CAT1, go)) { pick(go); if (!me) locate(false); } } 
   const on = () => { booted = true; others(); wkOld(); if (wk) { walkOn(); wkDraw(); quick(); } };      // 답이 아직이면 산책만 조금 기다렸다 이어감 (끝낸 산책이 다시 돌지 않게)

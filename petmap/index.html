@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>애견동반 — 강아지랑 갈 수 있는 곳</title>
-<meta name="description" content="전국에서 강아지랑 같이 들어갈 수 있는 카페 · 식당 지도">
+<title>애견동반 — 강아지랑 갈 수 있는 카페 · 식당 지도</title>
+<meta name="description" content="강아지랑 같이 들어갈 수 있는 전국 카페 · 식당 · 빵집 · 숙소를 지도에서 찾아요. 반려견 동반 조건, 주차, 영업시간, 길찾기까지 무료로 볼 수 있어요.">
+<link rel="canonical" href="https://gmlrms1016-dotcom.github.io/petmap/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="애견동반">
+<meta property="og:url" content="https://gmlrms1016-dotcom.github.io/petmap/">
 <meta property="og:title" content="애견동반 — 강아지랑 갈 수 있는 곳">
 <meta property="og:description" content="전국 카페 · 식당 · 숙소 · 병원을 내 주변에서 바로 찾아요">
 <meta property="og:image" content="https://gmlrms1016-dotcom.github.io/petmap/card.png">
 <meta property="og:image:width" content="1024">
 <meta property="og:image:height" content="500">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFBF1">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1A1612">
 <meta name="color-scheme" content="light dark">
@@ -52,6 +53,8 @@
 })();
 </script>
 <link rel="stylesheet" href="style.css">
+<noscript><style>#list:empty:not([hidden]){min-height:0}</style></noscript>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"애견동반","alternateName":"애견동반 지도","url":"https://gmlrms1016-dotcom.github.io/petmap/","description":"강아지랑 같이 들어갈 수 있는 전국 카페 · 식당 · 빵집 · 숙소를 지도에서 찾는 앱","applicationCategory":"TravelApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":"ko","image":"https://gmlrms1016-dotcom.github.io/petmap/icon-512.png","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 </head>
 <body>
 <div id="map" role="application" aria-label="강아지 동반 가능 장소 지도"></div>
@@ -69,13 +72,17 @@
 <button type="button" id="locate" aria-label="내 위치로 이동"><span aria-hidden="true"></span></button>
 
 <main id="sheet" data-snap="half">
-  <div id="grab"><i aria-hidden="true"></i><div id="head"><h1 id="title">불러오는 중…</h1><button type="button" id="snapbtn" aria-label="목록 펼치기 또는 접기"></button></div></div>
-  <div id="body" tabindex="-1"><div id="quick" hidden></div><div id="list"></div><div id="detail" hidden></div></div>
+  <div id="grab"><i aria-hidden="true"></i><div id="head"><h2 id="title">불러오는 중…</h2><button type="button" id="snapbtn" aria-label="목록 펼치기 또는 접기"></button></div></div>
+  <div id="body" tabindex="-1"><div id="quick" hidden></div><div id="list"></div><div id="detail" hidden></div>
+<section id="about"><!--지역--><h1>강아지랑 같이 들어갈 수 있는 애견동반 카페 · 식당 지도</h1>
+<p>식약처에 반려동물 동반 음식점으로 등록된 곳과 한국관광공사 자료를 모아, 전국 카페 1,529곳 · 식당 1,390곳 · 빵집 180곳 · 술집 87곳을 지도에서 보여 줘요. 강아지랑 갈 만한 나들이 장소 1,755곳과 숙소 220곳, 동물병원 · 약국도 같이 있어요.</p>
+<h2>지역별로 보기</h2>
+<ul><li><a href="area/gyeonggi/">경기도 <small>834</small></a></li><li><a href="area/seoul/">서울 <small>615</small></a></li><li><a href="area/gangwon/">강원도 <small>247</small></a></li><li><a href="area/gyeongnam/">경남 <small>240</small></a></li><li><a href="area/incheon/">인천 <small>200</small></a></li><li><a href="area/busan/">부산 <small>185</small></a></li><li><a href="area/daegu/">대구 <small>127</small></a></li><li><a href="area/jeju/">제주도 <small>111</small></a></li><li><a href="area/chungnam/">충남 <small>110</small></a></li><li><a href="area/gyeongbuk/">경북 <small>101</small></a></li><li><a href="area/chungbuk/">충북 <small>80</small></a></li><li><a href="area/daejeon/">대전 <small>75</small></a></li><li><a href="area/jeonnam/">전남 <small>73</small></a></li><li><a href="area/gwangju/">광주 <small>69</small></a></li><li><a href="area/jeonbuk/">전북 <small>67</small></a></li><li><a href="area/ulsan/">울산 <small>42</small></a></li><li><a href="area/sejong/">세종 <small>10</small></a></li><li><a href="area/">전국 모두</a></li></ul><!--/지역--></section></div>
 </main>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><div id="dlgbody" tabindex="-1"></div><button type="button" id="dlgx">닫기</button></dialog>
-<noscript>이 앱은 자바스크립트가 필요해요.</noscript>
+<noscript><p>지도는 자바스크립트가 필요해요. <a href="area/">지역별 목록</a>은 그냥 볼 수 있어요.</p></noscript>
 <script src="config.js"></script>
 <script src="icons.js"></script>
 <script src="app.js"></script>
