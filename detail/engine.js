@@ -399,16 +399,20 @@
     clear() { for (const id of [...this.map.keys()]) this.drop(id); }
   }
   // 사진이 열릴 때까지 기다림. 크롬은 창이 가려지면 decode() 가 끝나지 않을 때가 있어서, 다 읽힌 뒤 잠깐만 기다리고 넘어감 (그릴 때 알아서 풀림)
+  let calm = 2500;   // 한 번 안 끝났으면 그다음 사진부터는 짧게 (여러 장이면 기다림이 쌓임)
   const opened = im => new Promise((ok, no) => {
-    im.decode().then(ok, no); const go = () => setTimeout(() => im.naturalWidth ? ok() : no(Error('못 여는 사진')), document.hidden ? 400 : 2500);
+    let end = false; im.decode().then(() => { end = true; ok(); }, e => { end = true; no(e); });
+    const go = () => setTimeout(() => { if (end) return; calm = 400; im.naturalWidth ? ok() : no(Error('못 여는 사진')); }, document.hidden ? 400 : calm);
     if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go, { once: true });
   });
-  async function decode(v) {
-    if (!v) return null; if (typeof v !== 'string' && !(v instanceof Blob)) return { im: v };
-    const im = new Image(), u = typeof v === 'string' ? v : URL.createObjectURL(v); im.decoding = 'async'; im.src = u;
-    try { await opened(im); } catch (e) { if (u !== v) URL.revokeObjectURL(u); throw e; }
-    return { im, close: () => { im.removeAttribute('src'); if (u !== v) URL.revokeObjectURL(u); } };
+  // 사진 하나를 엶 → { im, close }. 아주 드물게 읽기 자체가 안 끝남(맥 크롬에서 봄) → 오래 소식이 없으면 새로 다시 열고, 세 번째도 안 되면 못 여는 사진으로
+  async function open(v) {
+    for (let n = 1; ; n++) {
+      const im = new Image(), own = typeof v !== 'string', u = own ? URL.createObjectURL(v) : v, close = () => { im.removeAttribute('src'); if (own) URL.revokeObjectURL(u); }; let t; im.decoding = 'async'; im.src = u;
+      try { await Promise.race([opened(im), new Promise((_, no) => { t = setTimeout(() => no(Error('slow')), window.DetailEngine.wait * n); })]); return { im, close }; } catch (e) { close(); if (e.message !== 'slow' || n > 2) throw e; } finally { clearTimeout(t); }
+    }
   }
+  const decode = async v => !v ? null : typeof v !== 'string' && !(v instanceof Blob) ? { im: v } : open(v);
 
   /* ── 글꼴 받기 ── 쓰는 글자에 필요한 조각만 */
   let linked = null; const have = new Map();
@@ -437,5 +441,5 @@
   }
   async function prepare(doc, o) { let L = layout(doc, o); const f = await loadFonts(L); if (f.fresh) L = layout(doc, o); L.fonts = { ok: f.ok, missing: f.missing }; return L; }
 
-  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, opened, hidden, lines, str };
+  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, open, wait: 10000, hidden, lines, str };
 })();

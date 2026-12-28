@@ -124,8 +124,7 @@
   /* ══ 사진 ══ */
   const fail = (name, msg) => { const e = new Error(msg); e.name = name; return e; };
   async function openImage(blob) {
-    const im = new Image(), u = URL.createObjectURL(blob); im.decoding = 'async'; im.src = u;
-    try { await DetailEngine.opened(im); if (!im.naturalWidth || !im.naturalHeight) throw 0; return { im, close: () => { im.removeAttribute('src'); URL.revokeObjectURL(u); } }; } catch (e) { URL.revokeObjectURL(u); return null; }
+    const o = await DetailEngine.open(blob).catch(() => null); if (o && !(o.im.naturalWidth && o.im.naturalHeight)) { o.close(); return null; } return o;
   }
   async function half(file) { // 받다가 끊긴 파일인지 = 끝 표시가 없음 (이런 사진도 열리기는 해서 아래쪽이 빈 채로 들어감)
     const b = new Uint8Array(await file.arrayBuffer()), n = b.length, v = new DataView(b.buffer), tag = i => String.fromCharCode(...b.subarray(i, i + 4));
