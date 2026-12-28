@@ -14,19 +14,20 @@ let onGo = () => { }; export const setGo = f => { onGo = f; };
 export function go(p, rep) { const u = '#/' + p; if (location.hash === u) return onGo(); history[rep ? 'replaceState' : 'pushState']({ k: 1 }, '', u); onGo(); }
 export const back = d => { if (history.state?.k) history.back(); else go(d || 'today', 1); };
 /* 아래에서 올라오는 창 */
-const D = $('#sheet'); let onSave = null, onClose = null, y0 = 0, at = '';
+const D = $('#sheet'); let onSave = null, onClose = null, y0 = 0, at = '', shutAt = -1e3;
 export function sheet(title, html, o = {}) { const old = onClose; onClose = null; old?.(); D.innerHTML = `<div class="hd"><h2 id="sheett" tabindex="-1" autofocus>${title}</h2><button type="button" class="ib" data-do="shut" aria-label="닫기">${ic('close', 26)}</button></div><form class="bd" novalidate>${html}</form>`; onSave = o.save || null; if (!D.open) { y0 = scrollY; at = location.hash; D.showModal(); } else $('#sheett').focus({ preventScroll: true }); $('.bd', D).scrollTop = 0; onClose = o.close || null; o.ready?.($('.bd', D)); }
 const fin = () => { const f = onClose; onClose = null; onSave = null; D.innerHTML = ''; if (location.hash === at && Math.abs(scrollY - y0) > 1) { const y = y0; scrollTo(0, y); setTimeout(() => { if (location.hash === at && !D.open) scrollTo(0, y); }, 350); } // 아이폰 자판이 뒤 화면을 밀어 올린 것을 되돌림
   f?.(); };
-export const shut = () => { if (D.open) { D.close(); fin(); } };
+/* 알림이 떠 있거나 새로 뜨는 순간에 창이 닫히면 아이폰 사파리가 맨 위 시계 줄을 어두운 색으로 남겨 둠 → 닫는 동안만 감추고, 새 알림은 닫힌 바로 뒤(0.09초)에 */
+export const shut = () => { if (D.open) { T.style.display = 'none'; setTimeout(() => { T.style.display = ''; }, 80); shutAt = performance.now(); D.close(); fin(); } };
 D.addEventListener('close', () => { if (!D.open && D.innerHTML) fin(); }); // 뒤로 밀기 · Esc 로 닫힌 때
 D.addEventListener('click', e => { if (e.target === D) shut(); });
 D.addEventListener('submit', e => { e.preventDefault(); document.activeElement?.blur?.(); if (onSave) { const r = onSave(Object.fromEntries(new FormData(e.target)), e.target); if (r !== false) shut(); } });
 export const ask = (t, text, yes, fn, bad) => sheet(t, `<p class="sub" style="margin-bottom:16px">${text}</p><div class="btns"><button type="button" class="btn" data-do="shut">그만두기</button><button class="btn ${bad ? 'bad' : 'p'}">${yes}</button></div>`, { save: () => { setTimeout(fn); } });
 act({ shut, back: el => back(el.dataset.to), go: el => { shut(); go(el.dataset.to); } });
 /* 짧은 알림 */
-let tt = 0; const T = $('#toast');
-export function toast(msg, lab, fn) { clearTimeout(tt); T.innerHTML = `<div><span>${msg}</span>${lab ? `<button type="button">${lab}</button>` : ''}</div>`; if (lab) $('button', T).onclick = () => { off(); fn(); }; const off = () => { try { T.hidePopover(); } catch { } T.innerHTML = ''; }; try { T.hidePopover(); } catch { } try { T.showPopover(); } catch { } tt = setTimeout(off, lab ? 6500 : 2800); }
+let tt = 0, t1 = 0; const T = $('#toast');
+export function toast(msg, lab, fn, now) { clearTimeout(t1); if (!now && (D.open || performance.now() - shutAt < 80)) { t1 = setTimeout(toast, 90, msg, lab, fn, 1); return; } clearTimeout(tt); T.innerHTML = `<div><span>${msg}</span>${lab ? `<button type="button">${lab}</button>` : ''}</div>`; if (lab) $('button', T).onclick = () => { off(); fn(); }; const off = () => { try { T.hidePopover(); } catch { } T.innerHTML = ''; }; try { T.hidePopover(); } catch { } try { T.showPopover(); } catch { } tt = setTimeout(off, lab ? 6500 : 2800); }
 /* 조각들 */
 export const HEART = '<path class="l" d="M12 20.4 4.5 13a4.8 4.8 0 0 1 6.8-6.8l.7.7Z"/><path class="rr" d="M12 20.4 19.5 13a4.8 4.8 0 0 0-6.8-6.8l-.7.7Z"/><path class="o" d="M12 20.4 4.5 13a4.8 4.8 0 0 1 6.8-6.8l.7.7.7-.7a4.8 4.8 0 0 1 6.8 6.8Z" stroke-linejoin="round"/>';
 export const heart = id => { const x = X.hearts(id), y = X.you(); return `<button type="button" class="ht ${x.a ? 'a' : ''} ${x.b ? 'b' : ''}" data-do="heart" data-id="${h(id)}" aria-pressed="${x[X.me()]}" aria-label="가고 싶어요${x[y] ? ` (${h(X.nm(y))}도 눌렀어요)` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${HEART}</svg></button>`; };
