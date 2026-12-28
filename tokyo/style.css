@@ -12,7 +12,7 @@ h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}[hidden]{display:none!
 .ic{flex:none;display:block}.num,time{font-variant-numeric:tabular-nums}.rnd{font-family:ui-rounded,"SF Pro Rounded",-apple-system,"Apple SD Gothic Neo",sans-serif}
 .ja{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;word-break:normal;overflow-wrap:anywhere}
 /* 틀 */
-#app{max-width:620px;margin:0 auto;padding:calc(var(--top) + 14px) 16px calc(var(--bot) + 100px);min-height:100dvh}
+#app{max-width:620px;margin:0 auto;padding:calc(var(--top) + 14px) 16px calc(var(--bot) + 100px);min-height:100dvh}[data-sa] #app{padding-top:calc(var(--top) + 30px)}[data-sa] #mapv .mtop{top:calc(var(--top) + 28px)}[data-sa] #show[open]{padding-top:calc(var(--top) + 30px)}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 6px calc(var(--bot) + 4px)}
 #tabs div{max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 #tabs button{display:grid;justify-items:center;gap:1px;padding:5px 0 4px;font-size:.68rem;font-weight:600;color:var(--sub);border-radius:14px;position:relative}

@@ -14,9 +14,10 @@ let onGo = () => { }; export const setGo = f => { onGo = f; };
 export function go(p, rep) { const u = '#/' + p; if (location.hash === u) return onGo(); history[rep ? 'replaceState' : 'pushState']({ k: 1 }, '', u); onGo(); }
 export const back = d => { if (history.state?.k) history.back(); else go(d || 'today', 1); };
 /* 아래에서 올라오는 창 */
-const D = $('#sheet'); let onSave = null, onClose = null;
-export function sheet(title, html, o = {}) { const old = onClose; onClose = null; old?.(); D.innerHTML = `<div class="hd"><h2 id="sheett" tabindex="-1" autofocus>${title}</h2><button type="button" class="ib" data-do="shut" aria-label="닫기">${ic('close', 26)}</button></div><form class="bd" novalidate>${html}</form>`; onSave = o.save || null; if (!D.open) D.showModal(); else $('#sheett').focus({ preventScroll: true }); $('.bd', D).scrollTop = 0; onClose = o.close || null; o.ready?.($('.bd', D)); }
-const fin = () => { const f = onClose; onClose = null; onSave = null; D.innerHTML = ''; f?.(); };
+const D = $('#sheet'); let onSave = null, onClose = null, y0 = 0, at = '';
+export function sheet(title, html, o = {}) { const old = onClose; onClose = null; old?.(); D.innerHTML = `<div class="hd"><h2 id="sheett" tabindex="-1" autofocus>${title}</h2><button type="button" class="ib" data-do="shut" aria-label="닫기">${ic('close', 26)}</button></div><form class="bd" novalidate>${html}</form>`; onSave = o.save || null; if (!D.open) { y0 = scrollY; at = location.hash; D.showModal(); } else $('#sheett').focus({ preventScroll: true }); $('.bd', D).scrollTop = 0; onClose = o.close || null; o.ready?.($('.bd', D)); }
+const fin = () => { const f = onClose; onClose = null; onSave = null; D.innerHTML = ''; if (location.hash === at && Math.abs(scrollY - y0) > 1) { const y = y0; scrollTo(0, y); setTimeout(() => { if (location.hash === at && !D.open) scrollTo(0, y); }, 350); } // 아이폰 자판이 뒤 화면을 밀어 올린 것을 되돌림
+  f?.(); };
 export const shut = () => { if (D.open) { D.close(); fin(); } };
 D.addEventListener('close', () => { if (!D.open && D.innerHTML) fin(); }); // 뒤로 밀기 · Esc 로 닫힌 때
 D.addEventListener('click', e => { if (e.target === D) shut(); });
@@ -52,4 +53,4 @@ act({ say: el => say(el.dataset.t, el.dataset.slow), unshow: () => W.close(), fl
 export function bigPic(url) { const p = $('#pic'); p.innerHTML = `<img src="${url}" alt="예약 사진">`; p.showModal(); } $('#pic').addEventListener('click', () => $('#pic').close());
 /* 누르기 한 곳에서 받기 */
 document.addEventListener('click', e => { const el = e.target.closest?.('[data-do]'); if (!el) return; const f = ACT[el.dataset.do]; if (f) { if (el.tagName !== 'A') e.preventDefault(); f(el, e); } });
-export const A2HS = () => `<ol class="how"><li><div>아래(또는 위)의 <b>공유</b> ${ic('share', 20)} 를 눌러요. 안 보이면 <b>…</b> 을 먼저 눌러요</div></li><li><div><b>홈 화면에 추가</b> ${ic('addhome', 20)} 를 골라요</div></li><li><div>오른쪽 위 <b>추가</b> 를 누르고, 이제부터는 홈 화면의 <b>도쿄</b> 아이콘으로 열어요</div></li></ol>`;
+export const A2HS = () => `<ol class="how"><li><div>사파리의 <b>공유</b> ${ic('share', 20)} 를 눌러요. 안 보이면 주소 칸 옆 <b>≡</b> 나 <b>…</b> 안에 있어요</div></li><li><div><b>홈 화면에 추가</b> ${ic('addhome', 20)} 를 골라요. 안 보이면 <b>더 보기</b> 를 눌러요</div></li><li><div>오른쪽 위 <b>추가</b> 를 누르고, 이제부터는 홈 화면의 <b>도쿄</b> 아이콘으로 열어요</div></li></ol>`;

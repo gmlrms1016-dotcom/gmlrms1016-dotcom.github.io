@@ -191,12 +191,16 @@ export function bookOpen(p, visit) { const b = p.bo; if (!b || !visit || b.type 
   if (b.type === 'days_before') d = addDays(visit, -b.n); else if (b.type === 'months_before') { const y = +visit.slice(0, 4), m = +visit.slice(5, 7) - 1 - b.n, dd = +visit.slice(8, 10), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d = iso(Date.UTC(y, m, Math.min(dd, last))); } else if (b.type === 'monthly_day') { const y = +visit.slice(0, 4), m = +visit.slice(5, 7) - 1 - (b.n || 1); d = iso(Date.UTC(y, m, Math.min(b.day, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))); }
   return d ? { date: d, time: b.time || '' } : null; }
 
+// 여행 날짜를 아직 모를 때 : 오늘 뒤로 처음 표가 열리는 날과, 그때 열리는 표가 언제 것인지
+export function nextOpen(p, today) { const b = p.bo; if (!b) return null; if (b.fx) { const f = b.fx.find(f => f[2] >= today); return f ? { date: f[2], time: f[3] || '', what: `${md(f[0])}~${md(f[1])}` } : null; }
+  if (b.type !== 'monthly_day') return null; for (let i = 0; i < 2; i++) { const y = +today.slice(0, 4), m = +today.slice(5, 7) - 1 + i, d = iso(Date.UTC(y, m, Math.min(b.day, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))); if (d >= today) return { date: d, time: b.time || '', what: `${(m + (b.n || 1)) % 12 + 1}월` }; } return null; }
+
 /* ───────── 아이폰 달력 (.ics) ───────── */
-const icsT = (s, m) => new Date(D(s) + (m - 540) * 6e4).toISOString().replace(/[-:]|\.\d+/g, ''), esc = s => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+const icsT = (s, m) => new Date(D(s) + m * 6e4).toISOString().replace(/[-:]|\.\d+|Z/g, ''), esc = s => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 const fold = l => { const b = te.encode(l); if (b.length <= 75) return l; let o = '', n = 0; for (const ch of l) { const k = te.encode(ch).length; if (n + k > 73) { o += '\r\n '; n = 1; } o += ch; n += k; } return o; };
 export function ics(ev, now = Date.now()) { // ev: { uid, date, min, end(분) | allDay, title, place, note, url, alarms: [몇 분 전] }
-  const st = new Date(now).toISOString().replace(/[-:]|\.\d+/g, ''), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tokyo trip//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:도쿄 여행'];
-  for (const e of ev) { L.push('BEGIN:VEVENT', 'UID:' + e.uid + '@tokyo-trip', 'DTSTAMP:' + st, 'SEQUENCE:' + Math.floor(now / 6e4 % 1e8)); if (e.allDay) L.push('DTSTART;VALUE=DATE:' + e.date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(e.endDate || e.date, 1).replace(/-/g, '')); else L.push('DTSTART:' + icsT(e.date, e.min), 'DTEND:' + icsT(e.date, Math.max(e.end ?? e.min + 60, e.min + 5)));
+  const st = new Date(now).toISOString().replace(/[-:]|\.\d+/g, ''), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tokyo trip//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:도쿄 여행', 'BEGIN:VTIMEZONE', 'TZID:Asia/Tokyo', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:JST', 'END:STANDARD', 'END:VTIMEZONE'];
+  for (const e of ev) { L.push('BEGIN:VEVENT', 'UID:' + e.uid + '@tokyo-trip', 'DTSTAMP:' + st, 'SEQUENCE:' + Math.floor(now / 6e4 % 1e8)); if (e.allDay) L.push('DTSTART;VALUE=DATE:' + e.date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(e.endDate || e.date, 1).replace(/-/g, '')); else L.push('DTSTART;TZID=Asia/Tokyo:' + icsT(e.date, e.min), 'DTEND;TZID=Asia/Tokyo:' + icsT(e.date, Math.max(e.end ?? e.min + 60, e.min + 5)));
     L.push('SUMMARY:' + esc(e.title)); if (e.place) L.push('LOCATION:' + esc(e.place)); if (e.note) L.push('DESCRIPTION:' + esc(e.note)); if (e.url) L.push('URL:' + e.url); for (const a of e.alarms || []) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(e.title), `TRIGGER:-PT${Math.max(0, Math.round(a))}M`, 'END:VALARM'); L.push('END:VEVENT'); }
   L.push('END:VCALENDAR'); return L.map(fold).join('\r\n') + '\r\n';
 }
