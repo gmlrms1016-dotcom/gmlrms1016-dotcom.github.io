@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>업비트 자동매매 봇 (모의투자) · 윤희근 Portfolio</title>
+  <meta name="description" content="정해 둔 규칙대로 코인을 사고파는 봇을 모의투자로 만들고, 과거 시세로 얼마나 통하는지 검증한 프로젝트입니다." />
+  <link rel="stylesheet" href="project.css" />
+</head>
+<body>
+
+<nav aria-label="위쪽 메뉴">
+  <a href="../index.html" class="nav-logo">YHG.</a>
+  <a href="../index.html#projects" class="nav-back"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg>포트폴리오로 돌아가기</a>
+</nav>
+
+<main>
+<section class="intro">
+  <div class="inner">
+    <p class="section-label">Project</p>
+    <h1>업비트 자동매매 봇 (모의투자)</h1>
+    <p class="lead">정해 둔 규칙대로 코인을 사고파는 봇을 모의투자로 만들고, 과거 시세로 얼마나 통하는지 검증한 프로젝트입니다.</p>
+    <div class="tags">
+      <span class="tag">Python</span>
+      <span class="tag">NumPy</span>
+      <span class="tag">SQLite</span>
+      <span class="tag">Flask</span>
+      <span class="tag">HTML · CSS · JavaScript</span>
+      <span class="tag">업비트 공개 시세 API</span>
+      <span class="tag">Matplotlib</span>
+      <span class="tag">Claude Code</span>
+    </div>
+    <dl class="meta">
+      <div><dt>기간</dt><dd>2026.12.27 ~ 2026.12.28 (2026년 5월에 만든 옛 봇을 새로 만들었습니다)</dd></div>
+      <div><dt>상태</dt><dd>모의투자로만 돌립니다. 시세는 진짜이고 돈은 가짜입니다. 진짜 주문은 한 번도 보내지 않았습니다. 코드는 공개하지 않습니다.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Screens</p>
+    <h2>검증 결과</h2>
+      <figure class="wide">
+        <a class="frame" href="../img/projects/upbit-equity.webp" target="_blank" rel="noopener" aria-label="그림 크게 보기 (새 창)"><picture><source media="(max-width: 600px)" srcset="../img/projects/upbit-times.webp" width="780" height="396"><img src="../img/projects/upbit-equity.webp" alt="2020년부터 2025년까지 자산 변화 그래프. 비트코인을 그냥 들고 있으면 15.43배, 봇은 3.64배" width="1600" height="817" loading="lazy"></picture></a>
+        <figcaption>2020년부터 2025년까지 처음 돈이 몇 배가 됐는지 비교한 그래프입니다. 비트코인을 그냥 들고 있는 것이 훨씬 많이 불어났습니다.</figcaption>
+      </figure>
+      <figure class="wide">
+        <a class="frame" href="../img/projects/upbit-last12.webp" target="_blank" rel="noopener" aria-label="그림 크게 보기 (새 창)"><picture><source media="(max-width: 600px)" srcset="../img/projects/upbit-last12-m.webp" width="780" height="401"><img src="../img/projects/upbit-last12.webp" alt="마지막 12개월 수익률 그래프. 봇 -5.3%, 비트코인 -48.3%" width="1600" height="817" loading="lazy"></picture></a>
+        <figcaption>전략을 다 정한 뒤에 한 번만 열어 본 마지막 12개월입니다. 봇도 돈을 잃었습니다.</figcaption>
+      </figure>
+      <p class="note">앱 화면이 아니라 검증 보고서의 결과 그래프입니다. 모두 과거 시세로 계산한 결과이고 앞으로의 수익을 뜻하지 않습니다. 투자를 권하는 글이 아닙니다.<span class="wide-only"> 그래프의 “10개 고르게”는 거래대금이 큰 코인 10개를 똑같이 나눠 산 경우이고, “옛 봇”은 2026년 5월에 만든 봇입니다.</span></p>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Why</p>
+    <h2>만든 이유</h2>
+    <p class="text">2026년 5월에 만든 옛 봇은 실제로 돌린 329바퀴 동안 한 번도 사지 않았습니다. 사려면 6점이 필요한데 가장 높은 점수가 4.6점이었습니다.</p>
+    <p class="text">그래서 봇을 새로 만들고, 정한 규칙이 얼마나 통하는지 과거 시세로 검증했습니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">How it works</p>
+    <h2>돌아가는 방식</h2>
+    <ol class="flow">
+      <li><b>시세 모으기</b><span>업비트 공개 시세에서 1시간봉 약 730만 개를 모으고 이상한 값을 검사합니다.</span></li>
+      <li><b>전략 네 개</b><span>추세, 상대 강도, 변동성 돌파, 비트코인에 돈을 25%씩 나눕니다.</span></li>
+      <li><b>안전 규칙</b><span>한 코인은 자산의 30%까지, 하루 4%를 잃으면 그날은 새로 사지 않습니다.</span></li>
+      <li><b>사고팔기</b><span>가짜 돈으로 체결하고 장부는 SQLite에 저장합니다.</span></li>
+      <li><b>화면</b><span>산 이유와 안 산 이유를 내 컴퓨터에서만 보여 줍니다.</span></li>
+    </ol>
+    <p class="side-title">믿을 수 있게 하려고 정한 것</p>
+    <ul class="side">
+      <li><b>같은 판단 코드</b><span>과거 시험과 모의투자가 같은 코드로 판단합니다. 체결하는 부분만 바꿔 끼웁니다.</span></li>
+      <li><b>기본은 모의투자</b><span>아무 설정 없이 켜면 항상 모의투자입니다.</span></li>
+      <li><b>먼저 적은 합격 기준</b><span>성적을 보기 전에 합격 기준 6개를 문서로 적었습니다.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Challenges</p>
+    <h2>어려웠던 점과 푼 방법</h2>
+    <div class="issues">
+      <article class="issue">
+        <h3>설정을 계속 바꾸면 좋은 숫자를 골라낼 수 있었습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>그렇게 고른 성적은 과거에만 맞고 앞으로는 통하지 않을 수 있습니다.</dd>
+          <dt class="ok">해결</dt><dd>시험할 설정 67개와 합격 기준 6개를 성적을 보기 전에 적어 두었습니다. 마지막 12개월은 잠가 두고 끝에 한 번만 열었습니다. 기준 2개에 떨어졌지만 규칙을 바꾸지 않고 그대로 적었습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>주문을 보낸 뒤 응답이 끊기면 두 번 살 수 있었습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>주문이 들어갔는지 모르는 상태에서 다시 보내면 같은 코인을 또 사게 됩니다.</dd>
+          <dt class="ok">해결</dt><dd>다시 보내지 않고, 주문마다 붙인 고유 번호로 거래소에 물어보게 했습니다. 그래도 모르면 주문 전후의 잔고를 비교합니다. 가짜 업비트 서버로 시험했습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>봇 두 개를 같이 켜자 하나가 그날 매수를 놓쳤습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>오전 9시에 두 봇이 같은 파일을 동시에 쓰다가 생긴 문제였습니다. 실제로 돌려 본 뒤에야 나왔습니다.</dd>
+          <dt class="ok">해결</dt><dd>한 번에 하나만 쓰도록 파일을 잠그고 내용을 합쳐서 저장하게 고쳤습니다. 두 봇을 동시에 켜는 시험도 새로 넣었습니다.</dd>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Role</p>
+    <h2>내가 한 일, AI와 같이 한 일</h2>
+    <div class="roles">
+      <div class="role">
+        <h3>내가 한 일</h3>
+        <ul>
+          <li>한 번도 사지 않던 옛 봇을 새로 만들기로 정했습니다.</li>
+          <li>옛 봇이 쓰던 업비트 API 키를 직접 지웠습니다.</li>
+          <li>진짜 돈으로 돌리지 않고 모의투자로만 두고 있습니다.</li>
+        </ul>
+      </div>
+      <div class="role">
+        <h3>AI와 같이 한 일</h3>
+        <p>Claude Code와 함께 만들었습니다. 설계, 코드, 시험, 과거 시세 검증, 보고서 작성은 Claude Code가 맡았습니다.</p>
+        <p>전략의 세부 설정은 사람이 고르지 않고, 미리 적어 둔 방법대로 프로그램이 골랐습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Numbers</p>
+    <h2>숫자로 보기</h2>
+    <div class="nums">
+      <div class="num"><strong>3.64배 <small>/ 15.43배</small></strong><b>2020 ~ 2025년 결과 (봇 / 비트코인)</b><span>봇이 훨씬 덜 벌었습니다.</span></div>
+      <div class="num"><strong>25.8% <small>/ 74.1%</small></strong><b>가장 크게 떨어졌을 때 (봇 / 비트코인)</b><span>봇은 평균 27%만 투자하고 나머지는 현금이었습니다.</span></div>
+      <div class="num"><strong>-5.3% <small>/ -48.3%</small></strong><b>마지막 12개월 (봇 / 비트코인)</b><span>덜 잃었지만 현금을 그대로 두는 것보다 나빴습니다.</span></div>
+      <div class="num"><strong>4<small> / 6</small></strong><b>미리 정한 합격 기준 통과</b><span>2개는 떨어져서 우연이 아니라고 말할 수 없습니다.</span></div>
+      <div class="num"><strong>158<small>개 통과</small></strong><b>자동 시험</b><span>실패한 시험은 없습니다.</span></div>
+      <div class="num"><strong>142<small> / 142</small></strong><b>일부러 망가뜨린 코드를 시험이 잡아낸 수</b><span>시험이 고장을 제대로 찾는지 확인했습니다.</span></div>
+    </div>
+    <p class="note">2026년 12월 28일에 만든 검증 보고서의 숫자입니다. 상장 폐지된 코인이 자료에 없어서 실제보다 좋게 나온 결과입니다. 진짜 업비트 주문이 되는지는 확인하지 않았습니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">More</p>
+    <h2>다른 프로젝트</h2>
+    <div class="more">
+      <a href="petmap.html">애견동반 지도<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="exam-summary.html">시험 요약 정리<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="tokyo.html">도쿄 여행 앱<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>© 2026 윤희근. All rights reserved.</span>
+    <a href="../index.html#projects">포트폴리오로 돌아가기</a>
+  </div>
+</footer>
+
+</body>
+</html>

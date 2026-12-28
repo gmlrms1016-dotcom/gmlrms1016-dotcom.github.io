@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>애견동반 지도 · 윤희근 Portfolio</title>
+  <meta name="description" content="강아지와 함께 들어갈 수 있는 전국의 카페, 식당, 숙소, 나들이 장소와 동물병원을 지도에서 찾는 무료 웹앱입니다." />
+  <link rel="stylesheet" href="project.css" />
+</head>
+<body>
+
+<nav aria-label="위쪽 메뉴">
+  <a href="../index.html" class="nav-logo">YHG.</a>
+  <a href="../index.html#projects" class="nav-back"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg>포트폴리오로 돌아가기</a>
+</nav>
+
+<main>
+<section class="intro">
+  <div class="inner">
+    <p class="section-label">Project</p>
+    <h1>애견동반 지도</h1>
+    <p class="lead">강아지와 함께 들어갈 수 있는 전국의 카페, 식당, 숙소, 나들이 장소와 동물병원을 지도에서 찾는 무료 웹앱입니다.</p>
+    <div class="tags">
+      <span class="tag">HTML · CSS · JavaScript</span>
+      <span class="tag">Python</span>
+      <span class="tag">카카오맵 JavaScript SDK</span>
+      <span class="tag">Firebase Firestore</span>
+      <span class="tag">OpenStreetMap 길찾기</span>
+      <span class="tag">PWA</span>
+      <span class="tag">Java (안드로이드)</span>
+      <span class="tag">SwiftUI (아이폰)</span>
+      <span class="tag">GitHub Pages</span>
+      <span class="tag">Claude Code</span>
+    </div>
+    <dl class="meta">
+      <div><dt>기간</dt><dd>2026.12.23 ~ 2026.12.28 (첫 버전부터 3.3.0까지)</dd></div>
+      <div><dt>상태</dt><dd>웹으로 공개 중입니다. 안드로이드와 아이폰 앱도 만들었지만 에뮬레이터와 시뮬레이터에서만 시험했고, 스토어에는 올리지 않았습니다.</dd></div>
+    </dl>
+    <div class="btns"><a class="btn" href="https://gmlrms1016-dotcom.github.io/petmap/" target="_blank" rel="noopener">사이트 바로가기</a></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Screens</p>
+    <h2>화면</h2>
+      <div class="phones three">
+        <figure>
+          <div class="phone"><img src="../img/projects/petmap-map.webp" alt="전국 지도 위에 서울 615, 경기 834처럼 시도별 먹는 곳 수가 표시된 첫 화면" width="640" height="1385"></div>
+          <figcaption>첫 화면입니다. 시도별 먹는 곳 수를 보여 줍니다.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><img src="../img/projects/petmap-course.webp" alt="서울숲에서 식당, 카페까지 걸어서 29분인 오늘의 코스가 지도와 목록에 나온 화면" width="640" height="1385"></div>
+          <figcaption>걷고, 먹고, 쉬는 세 곳을 걷는 길로 이어 주는 오늘의 코스입니다.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><img src="../img/projects/petmap-place.webp" alt="가게 상세 화면에 주차 자리 수와 출처, 개모차나 이동장이 있어야 한다는 동반 조건이 적힌 모습" width="640" height="1385"></div>
+          <figcaption>가게 화면입니다. 모르는 것은 모른다고 적고 출처와 날짜를 붙였습니다.</figcaption>
+        </figure>
+      </div>
+      <figure class="wide">
+        <a class="frame" href="../img/projects/petmap-pc.webp" target="_blank" rel="noopener" aria-label="그림 크게 보기 (새 창)"><img src="../img/projects/petmap-pc.webp" alt="PC에서 해운대를 검색한 화면. 왼쪽에 장소 22곳 목록, 오른쪽에 핀이 찍힌 지도" width="1800" height="1125" loading="lazy"></a>
+        <figcaption>PC에서 해운대를 검색한 화면입니다. 지도는 카카오맵, 장소 사진은 한국관광공사 자료입니다.</figcaption>
+      </figure>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Why</p>
+    <h2>만든 이유</h2>
+    <p class="text">강아지를 데리고 밥을 먹거나 커피를 마실 곳을 지도 하나에서 찾을 수 있게 하려고 만들었습니다.</p>
+    <p class="text">동반 가능한 곳의 자료는 식품의약품안전처, 한국관광공사 같은 여러 기관에 나뉘어 있습니다. 그래서 자료를 한곳에 모으고, 음식점과 카페를 가장 먼저 넣었습니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">How it works</p>
+    <h2>돌아가는 방식</h2>
+    <ol class="flow">
+      <li><b>공공데이터 받기</b><span>동반 음식점 명단, 관광지, 주차장, 건축물대장 등</span></li>
+      <li><b>이름 · 주소 · 좌표 맞추기</b><span>파이썬으로 같은 장소를 찾아 하나로 합칩니다.</span></li>
+      <li><b>JSON 파일</b><span>서버 없이 읽을 수 있게 파일로 만들어 둡니다.</span></li>
+      <li><b>지도와 목록</b><span>브라우저가 파일을 읽어 카카오맵 위에 보여 줍니다.</span></li>
+    </ol>
+    <p class="side-title">옆에서 돕는 것</p>
+    <ul class="side">
+      <li><b>길찾기</b><span>걷기, 자전거, 자동차 길은 OpenStreetMap 길찾기 서버에서 받습니다.</span></li>
+      <li><b>날씨</b><span>노르웨이 기상청(MET Norway) 자료를 씁니다.</span></li>
+      <li><b>가 봤어요</b><span>참여한 사람의 답만 로그인 없이 Firestore에 모읍니다.</span></li>
+      <li><b>내 기록</b><span>저장한 곳, 강아지 정보, 산책 기록은 쓰는 사람의 폰에만 남습니다.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Challenges</p>
+    <h2>어려웠던 점과 푼 방법</h2>
+    <div class="issues">
+      <article class="issue">
+        <h3>다른 가게의 주차 정보가 붙었습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>가까운 거리에서 이름이 일부만 같아도 같은 장소로 보았습니다. 그래서 저수지에 근처 카페의 정보가 붙었습니다. 주차 정보 38곳을 출처와 견줘 보다가 알게 됐습니다.</dd>
+          <dt class="ok">해결</dt><dd>주소가 같거나, 전화번호가 같거나, 이름이 똑같고 60m 안에 있을 때만 같은 장소로 보게 바꿨습니다. 잘못 붙은 영업시간 6곳과 주차 9곳을 떼어 냈습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>가게가 지도의 엉뚱한 자리에 찍혔습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>“면목로51길 23”을 “면목로 51”로 잘못 읽는 식이어서 153곳이 50m 넘게 틀렸습니다.</dd>
+          <dt class="ok">해결</dt><dd>주소를 읽는 규칙을 고치고 카카오의 좌표와 비교했습니다. 고친 뒤에는 차이의 중간값이 1m였습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>저장한 곳이 사라질 수 있었습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>안드로이드 크롬은 저장한 내용을 잠시 모았다가 씁니다. 그 전에 크롬이 꺼지면 내용이 없어졌습니다.</dd>
+          <dt class="ok">해결</dt><dd>에뮬레이터에서 저장하고 바로 강제 종료해서 정말 사라지는지 먼저 확인했습니다. 그다음 누르는 순간 IndexedDB에도 한 번 더 저장하게 고쳤습니다.</dd>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Role</p>
+    <h2>내가 한 일, AI와 같이 한 일</h2>
+    <div class="roles">
+      <div class="role">
+        <h3>내가 한 일</h3>
+        <ul>
+          <li>음식점과 카페를 먼저 넣고 매장은 뒤로 미루기로 순서를 정했습니다.</li>
+          <li>개모차나 이동장이 있어야 들어갈 수 있는 곳도 동반 가능으로 넣고, 조건을 함께 적기로 했습니다.</li>
+          <li>주차는 근처 주차장 거리보다 그 가게에 차를 댈 수 있는지, 무료 시간과 요금이 얼마인지를 먼저 보여 주게 했습니다.</li>
+          <li>직접 써 보다가 지도를 확대하면 길찾기 선이 없어지는 오류를 찾았습니다.</li>
+          <li>제 아이폰으로 길찾기 연결, 내 위치, 속도를 확인했습니다.</li>
+          <li>기능이 진짜로 되는지 직접 눌러 보고 검사하도록 기준을 세웠습니다.</li>
+          <li>안드로이드 앱 서명과 검색 사이트 등록을 직접 했습니다.</li>
+        </ul>
+      </div>
+      <div class="role">
+        <h3>AI와 같이 한 일</h3>
+        <p>Claude Code와 함께 만들었습니다. 코드, 자료를 모으는 도구, 검사 도구는 대부분 Claude Code가 작성했습니다.</p>
+        <p>저는 무엇을 넣고 뺄지, 어떤 기준으로 보여 줄지 정하고 직접 써 보며 고칠 것을 찾았습니다.</p>
+        <p>앱 대표 그림은 이미지 생성 AI로 만들었습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Numbers</p>
+    <h2>숫자로 보기</h2>
+    <div class="nums">
+      <div class="num"><strong>20,343<small>곳</small></strong><b>지도에서 찾을 수 있는 전국의 장소</b><span>동물병원, 동물약국, 용품점까지 넣은 수입니다.</span></div>
+      <div class="num"><strong>3,186<small>곳</small></strong><b>강아지와 갈 수 있는 먹는 곳</b><span>카페 1,529, 식당 1,390, 빵집 180, 술집 87곳입니다.</span></div>
+      <div class="num"><strong>510<small>개 통과</small></strong><b>기능 검사</b><span>웹, 에뮬레이터, 시뮬레이터를 합친 수입니다. 실패가 1개, 아직 안 해 본 것이 20개 있습니다.</span></div>
+      <div class="num"><strong>212<small> / 213</small></strong><b>일부러 망가뜨린 앱을 검사가 잡아낸 수</b><span>검사가 고장을 제대로 찾는지 확인했습니다.</span></div>
+      <div class="num"><strong>190<small>장</small></strong><b>검색용 지역 페이지</b><span>자바스크립트 없이도 읽히게 따로 만들었습니다.</span></div>
+      <div class="num"><strong>105<small>개</small></strong><b>검사하면서 고친 항목</b><span>오류뿐 아니라 자료를 바로잡은 것과 새로 넣은 것도 들어 있습니다.</span></div>
+    </div>
+    <p class="note">2026년 12월 28일 기준입니다. 진짜 안드로이드 폰과 실제 길에서 걷는 길찾기는 아직 시험하지 않았습니다. 주차 정보는 공개된 글과 공공데이터로 확인했고, 가게에 전화해서 확인한 것은 아닙니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">More</p>
+    <h2>다른 프로젝트</h2>
+    <div class="more">
+      <a href="exam-summary.html">시험 요약 정리<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="upbit-bot.html">업비트 자동매매 봇<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="tokyo.html">도쿄 여행 앱<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>© 2026 윤희근. All rights reserved.</span>
+    <a href="../index.html#projects">포트폴리오로 돌아가기</a>
+  </div>
+</footer>
+
+</body>
+</html>

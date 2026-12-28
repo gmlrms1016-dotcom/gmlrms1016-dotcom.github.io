@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="codeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4a4a4f"/>
+      <stop offset="100%" stop-color="#1d1d1f"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="40" cy="74" rx="26" ry="4" fill="#1d1d1f" opacity="0.12"/>
+  <rect x="7" y="10" width="66" height="58" rx="12" fill="url(#codeGrad)"/>
+  <!-- 갈라졌다 합쳐지는 커밋 그래프 -->
+  <path d="M28 25 V53 M28 46 C28 38 52 44 52 32" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="28" cy="25" r="6" fill="#5ac8fa"/>
+  <circle cx="28" cy="54" r="6" fill="#5ac8fa"/>
+  <circle cx="52" cy="28" r="6" fill="#ffffff"/>
+</svg>

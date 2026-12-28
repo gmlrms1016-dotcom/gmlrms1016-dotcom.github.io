@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>시험 요약 정리 · 윤희근 Portfolio</title>
+  <meta name="description" content="1학년 두 학기 16과목의 수업 내용을 주차별로 정리하고, 문제를 풀면 바로 채점되는 시험 공부 사이트입니다." />
+  <link rel="stylesheet" href="project.css" />
+</head>
+<body>
+
+<nav aria-label="위쪽 메뉴">
+  <a href="../index.html" class="nav-logo">YHG.</a>
+  <a href="../index.html#projects" class="nav-back"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg>포트폴리오로 돌아가기</a>
+</nav>
+
+<main>
+<section class="intro">
+  <div class="inner">
+    <p class="section-label">Project</p>
+    <h1>시험 요약 정리</h1>
+    <p class="lead">1학년 두 학기 16과목의 수업 내용을 주차별로 정리하고, 문제를 풀면 바로 채점되는 시험 공부 사이트입니다.</p>
+    <div class="tags">
+      <span class="tag">HTML · CSS · JavaScript</span>
+      <span class="tag">Python</span>
+      <span class="tag">Pyodide</span>
+      <span class="tag">sql.js</span>
+      <span class="tag">Wandbox</span>
+      <span class="tag">SVG</span>
+      <span class="tag">Firebase</span>
+      <span class="tag">GitHub Pages</span>
+      <span class="tag">Claude Code</span>
+    </div>
+    <dl class="meta">
+      <div><dt>기간</dt><dd>2026.06 ~ 2026.12</dd></div>
+      <div><dt>상태</dt><dd>웹으로 공개 중입니다. 1학년 두 학기 정리를 마쳤고, SQLD 자격증 공부 자료를 더했습니다.</dd></div>
+    </dl>
+    <div class="btns"><a class="btn" href="https://gmlrms1016-dotcom.github.io/exam-summary/" target="_blank" rel="noopener">사이트 바로가기</a></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Screens</p>
+    <h2>화면</h2>
+      <figure class="wide">
+        <a class="frame" href="../img/projects/exam-git.webp" target="_blank" rel="noopener" aria-label="그림 크게 보기 (새 창)"><picture><source media="(max-width: 600px)" srcset="../img/projects/exam-git-card.webp" width="1000" height="646"><img src="../img/projects/exam-git.webp" alt="git merge feat2를 실행한 뒤 커밋 그래프와 작업 폴더, 터미널 출력이 함께 보이는 Git 실험실" width="1700" height="1322" loading="lazy"></picture></a>
+        <figcaption>Git 실험실입니다. 명령을 치면 작업 폴더와 커밋 그래프가 바로 바뀝니다.</figcaption>
+      </figure>
+      <div class="phones three" style="margin-top:56px;">
+        <figure>
+          <div class="phone"><img src="../img/projects/exam-subjects.webp" alt="운영체제실습, 데이터베이스관리, 자바, 웹, C 언어 과목 카드가 나열된 2학기 화면" width="640" height="1385"></div>
+          <figcaption>2학기 과목 화면입니다. 시험이 끝난 과목은 복습 모드로 바뀝니다.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><img src="../img/projects/exam-quiz.webp" alt="SQL INSERT 결과를 묻는 문제에서 틀린 보기는 빨간색, 정답은 파란색으로 표시된 채점 화면" width="640" height="1385"></div>
+          <figcaption>답을 고르면 바로 채점합니다. 새로 만든 SQLD 연습 문제를 일부러 틀려 본 화면입니다.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><img src="../img/projects/exam-pointer.webp" alt="포인터 ptr이 변수 i를 가리키는 메모리 그림과 줄마다 바뀐 값을 적은 표" width="640" height="1385"></div>
+          <figcaption>C 포인터 실험실입니다. 한 줄씩 실행하며 메모리 값을 봅니다.</figcaption>
+        </figure>
+      </div>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Why</p>
+    <h2>만든 이유</h2>
+    <p class="text">학교 시험을 준비하려고 만든 학습용 개인 프로젝트입니다. 1학기 기말고사 정리로 시작했습니다.</p>
+    <p class="text">2학기에는 매주 수업 필기를 쌓고, 읽기만 하지 않고 문제를 풀 수 있게 키웠습니다. 12월에는 1학기 과목도 같은 틀로 다시 만들었습니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">How it works</p>
+    <h2>돌아가는 방식</h2>
+    <ol class="flow">
+      <li><b>수업 자료</b><span>필기, 강의자료, 실습 파일을 모읍니다.</span></li>
+      <li><b>주차별 원고</b><span>주차마다 마크다운 글로 정리합니다.</span></li>
+      <li><b>페이지 만들기</b><span>파이썬 프로그램이 원고를 읽어 웹페이지로 바꿉니다.</span></li>
+      <li><b>풀고 채점하기</b><span>브라우저에서 읽고, 풀고, 바로 채점합니다.</span></li>
+    </ol>
+    <p class="side-title">채점하고 저장하는 곳</p>
+    <ul class="side">
+      <li><b>파이썬</b><span>Pyodide로 브라우저 안에서 실행합니다.</span></li>
+      <li><b>SQL</b><span>sql.js로 브라우저 안의 SQLite에서 실행합니다.</span></li>
+      <li><b>C · 자바</b><span>온라인 컴파일러 Wandbox로 보내 결과를 비교합니다.</span></li>
+      <li><b>모의시험</b><span>스터디용 모의시험을 시작하고 끝내는 신호와 점수 기록에 Firebase를 씁니다.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Challenges</p>
+    <h2>어려웠던 점과 푼 방법</h2>
+    <div class="issues">
+      <article class="issue">
+        <h3>정리에 적힌 내용 때문에 시험 문제를 틀렸습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>“상수는 모두 대문자”라는 필기를 꼭 지켜야 하는 문법처럼 정리했습니다. 실제로는 권장하는 관례였습니다.</dd>
+          <dt class="ok">해결</dt><dd>정리 규칙에 사실 확인 단계를 넣었습니다. 코드는 직접 실행해서 확인하고, 권장하는 관례와 꼭 지켜야 하는 규칙을 나눠 적습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>수업은 MySQL인데 브라우저에서는 SQLite로 채점해야 했습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>대소문자 비교, 글자 수 제한, 외래키 오류처럼 두 프로그램이 다르게 움직이는 부분이 있었습니다.</dd>
+          <dt class="ok">해결</dt><dd>수업에서 본 결과와 같게 나오도록 차이를 하나씩 맞췄습니다. 끝내 맞추지 못한 날짜와 소수 표시는 채점에 쓰지 않았습니다.</dd>
+        </dl>
+      </article>
+      <article class="issue">
+        <h3>한 과목만 끝났는데 모든 과목이 복습 모드로 열렸습니다</h3>
+        <dl>
+          <dt>문제</dt><dd>과목마다 중간고사 시각 하나만 갖고 있어서 생긴 문제였습니다.</dd>
+          <dt class="ok">해결</dt><dd>중간고사와 기말고사 시각을 따로 두고, 시험이 끝난 과목만 복습 모드로 바뀌게 고쳤습니다.</dd>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">Role</p>
+    <h2>내가 한 일, AI와 같이 한 일</h2>
+    <div class="roles">
+      <div class="role">
+        <h3>내가 한 일</h3>
+        <ul>
+          <li>공부 방법을 기획했습니다. 언어 과목은 매주 코드 쓰기, 출력 쓰기, 출력 보고 코드 쓰기, 빈칸 채우기의 네 가지로 풀게 정했습니다.</li>
+          <li>정리의 바탕이 되는 수업 필기와 실습 파일을 직접 만들고, 정리할 범위를 정했습니다.</li>
+          <li>버튼을 눌러 변화를 보는 실험실을 다른 내용으로도 넓히자고 했습니다.</li>
+          <li>학기를 고르면 바로 과목 카드가 나오도록 화면 구조를 정했습니다.</li>
+          <li>직접 공부하면서 틀린 곳과 불편한 곳을 찾아 고치게 했습니다. 표 없이 SQL 문제만 있던 것이 한 예입니다.</li>
+        </ul>
+      </div>
+      <div class="role">
+        <h3>AI와 같이 한 일</h3>
+        <p>Claude Code와 함께 만들었습니다. 코드 대부분과 정리 원고, 문제, 그림은 Claude Code가 만들었습니다.</p>
+        <p>저는 수업 필기와 자료를 모으고, 무엇을 어떤 방식으로 공부할지 정했습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="inner">
+    <p class="section-label">Numbers</p>
+    <h2>숫자로 보기</h2>
+    <div class="nums">
+      <div class="num"><strong>16<small>과목</small></strong><b>정리한 과목</b><span>전공 10과목, 교양 6과목입니다.</span></div>
+      <div class="num"><strong>234<small>쪽</small></strong><b>주차별 정리 페이지</b><span>중간고사와 기말고사 정리 페이지를 넣은 수입니다.</span></div>
+      <div class="num"><strong>595<small>개</small></strong><b>설명 그림</b><span>수업 내용을 SVG로 그린 그림입니다.</span></div>
+      <div class="num"><strong>986<small>문제</small></strong><b>과목 페이지의 채점 문제</b><span>객관식 320, 주관식 527, 출력 결과 115, 코드 작성 24문제입니다.</span></div>
+      <div class="num"><strong>800<small>문제</small></strong><b>SQLD 연습 문제</b><span>실제 기출이 아니라 출제 주제에 맞춰 새로 만든 문제입니다.</span></div>
+      <div class="num"><strong>501<small>번</small></strong><b>저장소에 올린 기록(커밋)</b><span>2026년 6월 17일부터 12월 23일까지입니다.</span></div>
+    </div>
+    <p class="note">2026년 12월 28일에 공개된 사이트의 파일과 저장소 기록을 세어 확인한 숫자입니다.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="inner">
+    <p class="section-label">More</p>
+    <h2>다른 프로젝트</h2>
+    <div class="more">
+      <a href="petmap.html">애견동반 지도<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="upbit-bot.html">업비트 자동매매 봇<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+      <a href="tokyo.html">도쿄 여행 앱<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>© 2026 윤희근. All rights reserved.</span>
+    <a href="../index.html#projects">포트폴리오로 돌아가기</a>
+  </div>
+</footer>
+
+</body>
+</html>
