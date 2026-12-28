@@ -1,0 +1,1 @@
+{"name":"도쿄 여행","short_name":"도쿄","start_url":"./","scope":"./","display":"standalone","background_color":"#EFF2F6","theme_color":"#EFF2F6","lang":"ko","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-mask.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
