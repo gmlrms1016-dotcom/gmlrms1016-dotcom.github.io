@@ -1,0 +1,435 @@
+/* 상세페이지 그리기 엔진 — window.DetailEngine (라이브러리 없음 · 일반 script)
+ *
+ * 미리보기와 저장이 이 파일의 paint() 하나를 같이 씀 → 보이는 그대로 저장됨.
+ * 디자인 값은 본보기 template.html 의 CSS 를 그대로 옮긴 것 (단위 = CSS px · 폭 860).
+ *
+ * 쓰는 순서
+ *   const E = DetailEngine;
+ *   const pool = new E.Photos(id => 사진Blob또는null);       // id → Blob | <img> | canvas | ImageBitmap | 주소 | null (Promise 도 됨)
+ *   const L = await E.prepare(doc);                          // 글꼴을 받고 칸을 놓음. 글자를 고칠 때마다 다시 부르면 됨(받은 글꼴은 다시 안 받음)
+ *   await E.render(canvas, L, pool, { scale, top, height }); // 그 부분만 그림. scale=화면 폭/860*devicePixelRatio · top/height 는 '그림 픽셀'
+ *
+ * E.prepare(doc, {guide}) → L 에 L.fonts = { ok, missing:[글꼴 이름…] } 이 붙음 (인터넷이 없으면 ok:false · 그래도 비슷한 글꼴로 그려짐)
+ * E.layout(doc, {guide})  → 글꼴을 기다리지 않고 바로 놓기만 (쓰는 동안 빠르게 다시 그릴 때)
+ *   guide:true = 빈칸 자리에 점선 상자와 안내 글을 넣음 (미리보기용). 저장할 때는 guide 없이 → 빈칸은 통째로 빠짐
+ * L = { width:860, height, theme, blocks:[{key, i, j, y, h}], cuts:[{y, level}], ops:[…], photoIds:[…] }
+ *   blocks = 칸 자리. key = hero | color | photo | text | detail | colors | fabric | size | gift | model | notice.
+ *            flow 안의 것(color · photo · text)은 i = flow 번호, photo 는 j = ids 번호까지. detail 은 i = 몇 번째
+ *            → 미리보기를 눌렀을 때 E.hit(L, y) 로 어느 칸인지 찾아 그 칸으로 데려가기에 씀
+ *   cuts   = 자를 수 있는 자리. level 0 좋음 · 1 제목과 떨어짐 · 2 글 상자 안 문단 사이
+ *   (캔버스는 화면에 붙어 있어야 맥에서 글자 굵기가 저장본과 같음 · 안 붙일 작은 그림은 E.hidden(w,h) 로 만들고 다 쓰면 remove())
+ * E.paint(ctx, L, pool, {scale, top, height, width}) = 이미 불러온 사진만으로 바로 그림 (render 가 사진을 기다린 뒤 부름)
+ * pool.need([id…]) 사진 불러오기 · pool.drop(id) 사진을 바꿨을 때 버리기 · pool.clear() 모두 버리기
+ *
+ * 글 규칙: 줄은 배열의 한 칸 = 한 줄. 넘치면 단어에서 줄을 바꿈. 안내(notice) 글에서 **글자** 는 굵게.
+ * 사진 크기 photos[id].width: 860 이상 = 꽉 차게(그림자 없음), 그 아래 = 가운데 + 그림자. 비율은 w · h 로 정함.
+ *   detail 사진은 최대 760(폭 700 이하로 정한 사진은 640), 컬러 카드 440, 6칸형 200, 선물 420 으로 고정.
+ */
+(function () {
+  'use strict';
+  const W = 860, BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*([?#].*)?$/, '');
+
+  /* ── 글꼴 ── a · d = 글꼴 파일에 적힌 위 · 아래 높이 (브라우저마다 같게 하려고 숫자로 적어 둠) */
+  const SANS = 'Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  const FAM = {
+    serif: { css: '"Detail Serif","Noto Serif KR","Apple SD Gothic Neo",AppleMyungjo,Batang,serif', a: .924, d: .287 },
+    kserif: { css: '"Noto Serif KR",AppleMyungjo,Batang,serif', a: 1.151, d: .286 },
+    sans: { css: SANS, a: 1950 / 2048, d: 494 / 2048 },
+    tab: { css: '"Detail Tab",' + SANS, a: 1950 / 2048, d: 494 / 2048 }
+  };
+  const OWN = [['Detail Serif', 'serif-400i', '400', 'italic'], ['Detail Serif', 'serif-500', '500', 'normal'], ['Detail Serif', 'serif-600', '600', 'normal'], ['Detail Tab', 'tab-400', '400', 'normal'], ['Detail Tab', 'tab-700', '700', 'normal']];
+  const LINKS = ['https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400&display=block', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css'];
+
+  /* ── 두 테마 ── 글자 모양: [글꼴, 굵기, 크기, 줄 높이 배수(0=보통), 자간 em, 색, 기울임, 뒤 자간도 폭에 넣기] */
+  const S = (f, wt, px, lh, ls, c, it, trail) => ({ f, wt, px, lh, ls: ls * px, c, it: !!it, trail: !!trail });
+  const THEME = {
+    beige: {
+      bg2: '#f5f1ea', ink: '#1f1b18', line: '#e2d9cc', gold: '#a8916f', bar: '#a8916f',
+      heroFrame: 'rgba(168,145,111,.38)', cardFrame: 'rgba(168,145,111,.34)', diamond: true, ornW: 58,
+      shPhoto: [26, 48, -30, 'rgba(40,30,20,.45)'], shDetail: [34, 64, -34, 'rgba(40,30,20,.42)'], shCard: [34, 64, -40, 'rgba(60,45,30,.4)'], shSw: [26, 48, -34, 'rgba(60,45,30,.4)'],
+      dark: '#25211e', darkLine: 'rgba(232,225,215,.16)',
+      tag: S('serif', 400, 27, 1.4, 0, '#7a6f64', 1), tagCaps: S('serif', 500, 17, 1.4, .3, '#7a6f64'),
+      name: S('serif', 500, 60, 1.1, 0, '#1f1b18'), intro: S('kserif', 400, 18.5, 2.15, 0, '#3a332d'),
+      chapter: S('serif', 500, 31, 0, .3, '#1f1b18'), note: S('sans', 400, 17, 2.05, 0, '#463e37'),
+      sec: S('serif', 500, 46, 1.1, .34, '#1f1b18'), dlabel: S('serif', 600, 21, 1.6, .24, '#2b2622'),
+      cname: S('serif', 500, 24, 0, .24, '#1f1b18'), sw: S('serif', 400, 20, 0, 0, '#1f1b18', 1),
+      fabK: S('sans', 400, 14, 0, .14, '#7a6f64', 0, 1), fabV: S('sans', 600, 19.5, 0, 0, '#1f1b18'),
+      sizeT: S('serif', 500, 34, 0, .2, '#1f1b18'), sizeFab: S('sans', 400, 16.5, 0, 0, '#3a332d'), em: S('serif', 600, 15, 0, .2, '#3a332d'), emPad: [13, 9],
+      th: S('sans', 500, 15, 0, 0, '#4a423b'), td: S('serif', 500, 26, 0, 0, '#1f1b18'), sz: S('serif', 600, 26, 0, 0, '#a8916f'),
+      star: S('sans', 400, 22, 0, 0, '#a8916f'), gift: S('kserif', 400, 20.5, 2.1, 0, '#2e2823'),
+      modelT: S('serif', 500, 27, 0, .32, '#1f1b18'), modelK: S('sans', 400, 14.5, 0, .1, '#7a6f64', 0, 1), modelV: S('serif', 500, 31, 0, 0, '#1f1b18'),
+      nT: S('sans', 600, 15.5, 1.95, .02, '#ffffff'), nP: S('sans', 400, 15, 1.95, 0, '#cfc6ba'), nB: S('sans', 600, 15, 1.95, 0, '#ffffff')
+    },
+    gray: {
+      bg2: '#f1f2f3', ink: '#15171a', line: '#dcdfe2', gold: '#9ea3a9', bar: '#15171a',
+      heroFrame: 'rgba(21,23,26,.12)', cardFrame: 'rgba(21,23,26,.1)', diamond: false, ornW: 40,
+      shPhoto: [26, 48, -30, 'rgba(15,20,25,.45)'], shDetail: [34, 64, -34, 'rgba(15,20,25,.42)'], shCard: [34, 64, -40, 'rgba(15,20,25,.38)'], shSw: [34, 64, -40, 'rgba(15,20,25,.38)'],
+      dark: '#1c1e21', darkLine: 'rgba(230,232,234,.14)',
+      tag: S('sans', 300, 19, 1.4, .04, '#80858b', 0, 1), tagCaps: S('sans', 400, 14, 1.4, .32, '#80858b'),
+      name: S('sans', 600, 50, 1.18, -.025, '#15171a', 0, 1), intro: S('sans', 400, 17.5, 2, 0, '#3b3f44'),
+      chapter: S('sans', 500, 22, 0, .34, '#15171a'), note: S('sans', 400, 16.5, 2.05, 0, '#43474c'),
+      sec: S('sans', 300, 38, 1.1, .42, '#15171a'), dlabel: S('sans', 600, 15, 1.6, .26, '#15171a'),
+      cname: S('sans', 500, 17, 0, .26, '#15171a'), sw: S('sans', 500, 15, 0, .04, '#15171a', 0, 1),
+      fabK: S('sans', 400, 14, 0, .14, '#80858b', 0, 1), fabV: S('sans', 600, 19.5, 0, 0, '#15171a'),
+      sizeT: S('sans', 300, 28, 0, .24, '#15171a'), sizeFab: S('sans', 400, 16.5, 0, 0, '#3b3f44'), em: S('sans', 600, 12, 0, .22, '#3b3f44'), emPad: [11, 8],
+      th: S('sans', 500, 15, 0, 0, '#4b5056'), td: S('tab', 400, 21, 0, 0, '#15171a'), sz: S('tab', 700, 21, 0, 0, '#15171a'),
+      star: S('sans', 400, 18, 0, 0, '#15171a'), gift: S('sans', 400, 19, 2.1, 0, '#2a2d31'),
+      modelT: S('sans', 300, 22, 0, .36, '#15171a'), modelK: S('sans', 400, 14.5, 0, .1, '#80858b', 0, 1), modelV: S('sans', 400, 27, 0, -.01, '#15171a', 0, 1),
+      nT: S('sans', 600, 15.5, 1.95, .02, '#ffffff'), nP: S('sans', 400, 15, 1.95, 0, '#b9bec3'), nB: S('sans', 600, 15, 1.95, 0, '#ffffff')
+    }
+  };
+
+  /* ── 글자 재기 ── 늘 2배 크기로 재서 반으로 나눔 (화면 크기가 달라도 줄바꿈이 같게) */
+  const mctx = document.createElement('canvas').getContext('2d'); mctx.textRendering = 'optimizeLegibility';   // 이게 없으면 크롬이 명조 한글의 띄어쓰기를 좁게 잼 (본보기와 6px 차이)
+  let mcache = new Map(), scache = new Map();
+  const forget = () => { mcache = new Map(); scache = new Map(); };
+  const fontOf = (st, k) => (st.it ? 'italic ' : '') + st.wt + ' ' + st.px * (k || 1) + 'px ' + FAM[st.f].css;
+  function mw(st, s) {
+    const f = fontOf(st, 2), k = f + '\n' + s; let v = mcache.get(k);
+    if (v === undefined) { if (mctx.font !== f) mctx.font = f; v = mctx.measureText(s).width / 2; if (mcache.size > 20000) mcache.clear(); mcache.set(k, v); }
+    return v;
+  }
+  const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
+  const LIGA = /^(TT|Th|f[bfhijklt]|g[gy])$/;   // 붙은 글자(TT · ff …)는 자간이 있으면 따로 써야 함
+  const chars = s => SEG ? Array.from(SEG.segment(s), x => x.segment) : Array.from(s);
+  // 자간이 있는 글: 한 글자씩의 자리 (글자쌍 간격 kerning 은 살림)
+  function spread(st, s) {
+    const key = fontOf(st) + '\n' + st.ls + '\n' + s; let r = scache.get(key); if (r) return r;
+    const g = chars(s), xs = []; let x = 0;
+    g.forEach((c, i) => {
+      if (i) { const k = c === ' ' || g[i - 1] === ' ' ? 0 : mw(st, g[i - 1] + c) - mw(st, g[i - 1]) - mw(st, c); x += (Math.abs(k) < st.px * .2 && !LIGA.test(g[i - 1] + c) ? k : 0) + st.ls; }
+      xs.push(x); x += mw(st, c);
+    });
+    r = { g, xs, w: x }; if (scache.size > 5000) scache.clear(); scache.set(key, r); return r;
+  }
+  const width = (st, s) => !s ? 0 : st.ls ? spread(st, s).w : mw(st, s);      // 눈에 보이는 폭 (맨 뒤 자간 빼고)
+  const full = (st, s) => width(st, s) + (s && st.trail ? st.ls : 0);
+  function met(st) { // 줄 높이 · 글자 밑줄 자리 (크롬이 2배 화면에서 반올림하는 방식 그대로)
+    if (st.m) return st.m; const F = FAM[st.f], a = Math.round(F.a * st.px * 2), d = Math.round(F.d * st.px * 2);
+    const lh = st.lh ? Math.floor(st.px * 2 * st.lh * 64 + 1e-6) / 64 : a + d;
+    return st.m = { lh: lh / 2, base: (Math.floor((lh - a - d) / 2) + a) / 2 };
+  }
+  const smaller = (st, k) => ({ ...st, px: st.px * k, ls: st.ls * k, m: { lh: met(st).lh, base: met(st).base - st.px * (1 - k) * .33 } });   // 줄 높이는 그대로 두고 글자만 작게
+  function fit(st, s, max) { const w = full(st, s); return w <= max ? st : smaller(st, Math.max(.25, max / w)); }
+
+  /* ── 글 다듬기 ── 무엇이 들어와도 글자로만 다룸 */
+  const str = v => v == null || typeof v === 'object' ? '' : String(v).replace(/[\s\u200b]+/g, ' ').trim();
+  function lines(v) { // 줄 배열 (앞뒤 빈 줄은 버리고 가운데 빈 줄은 살림)
+    const a = (Array.isArray(v) ? v : [v]).flatMap(x => x == null || typeof x === 'object' ? [''] : String(x).split(/\r?\n/)).map(str);
+    while (a.length && !a[0]) a.shift(); while (a.length && !a[a.length - 1]) a.pop(); return a;
+  }
+  const arr = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const hexOf = v => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : '';   // 안 고른 색은 빈 글 → 동그라미를 안 그림
+  function wrap(st, s, max) { // 단어에서 줄 바꿈 · 한 단어가 너무 길면 - / 뒤, 그것도 없으면 글자에서
+    if (width(st, s) <= max) return [s]; const out = []; let cur = '';
+    for (let w of s.split(' ')) {
+      const t = cur ? cur + ' ' + w : w; if (width(st, t) <= max) { cur = t; continue; }
+      if (cur) out.push(cur); cur = '';
+      while (width(st, w) > max) {
+        const g = chars(w); let n = 1, x = 0; while (n < g.length && width(st, g.slice(0, n + 1).join('')) <= max) n++;
+        for (let i = n; i > n / 2; i--) if (/[-/,·_]/.test(g[i - 1])) { x = i; break; }
+        out.push(g.slice(0, x || n).join('')); w = g.slice(x || n).join(''); if (!w) break;
+      }
+      cur = w;
+    }
+    if (cur) out.push(cur); return out;
+  }
+  const wrapAll = (st, a, max) => a.flatMap(s => s ? wrap(st, s, max) : ['']);
+  function balance(st, a, max) { // text-wrap: balance — 줄 수가 늘지 않는 가장 좁은 폭
+    const n = wrapAll(st, a, max).length; if (n === a.length) return a; let lo = max / 4, hi = max;
+    for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, r = wrapAll(st, a, m); r.length <= n && r.every(s => width(st, s) <= m) ? hi = m : lo = m; }
+    return wrapAll(st, a, hi);
+  }
+
+  /* ── 칸 놓기 ── 결과는 그릴 것 목록(ops) */
+  function layout(doc, opt) {
+    doc = obj(doc); const guide = !!(opt && opt.guide), theme = doc.theme === 'gray' ? 'gray' : 'beige', t = THEME[theme], P = obj(doc.photos);
+    const ops = [], blocks = [], cuts = []; let y = 0, prev = '';
+    const rect = (x, y, w, h, c) => ops.push({ k: 'rect', x, y, w, h, c });
+    const frame = (x, y, w, h, c) => ops.push({ k: 'frame', x, y, w, h, c });
+    const shade = (x, y, w, h, sh) => ops.push({ k: 'shadow', x, y, w, h, sh });
+    const text = (st, s, x, top) => { if (s) ops.push({ k: 'text', st, s, x, y: top + met(st).base }); };
+    const center = (st, s, cx, top) => text(st, s, cx - full(st, s) / 2, top);
+    const para = (st, a, cx, top) => { a.forEach((s, i) => center(st, s, cx, top + i * met(st).lh)); return a.length * met(st).lh; };
+    const chip = (x, y, d, c) => ops.push({ k: 'chip', x, y, d, c: hexOf(c), ring: hexOf(c) ? t.line : t.gold }), dot = c => !!hexOf(c) || guide;   // 색을 안 골랐으면 guide 일 때만 점선 동그라미
+    const cut = (y, level) => cuts.push({ y, level: level || 0 });
+    const block = (key, y, h, i, j) => blocks.push({ key, i, j, y, h });
+    const has = id => { const p = id != null && Object.prototype.hasOwnProperty.call(P, id) && P[id]; return !!p && p.w > 0 && p.h > 0; };
+    const high = (id, w) => Math.floor(P[id].h * w / P[id].w * 128 + 1e-6) / 128;   // 크롬과 같은 단위로 내림 (쌓이면 1픽셀씩 밀림)
+    // 사진 (없으면 guide 일 때만 빈 상자) → 높이
+    const pic = (id, x, y, w, o) => {
+      o = o || {}; const ok = has(id); if (!ok && !guide) return 0; const h = ok ? high(id, w) : w * (o.ratio || 1.25);
+      if (ok) { if (o.sh) shade(x, y, w, h, o.sh); ops.push({ k: 'img', id, x, y, w, h, blend: o.blend }); }
+      else { ops.push({ k: 'hole', x, y, w, h, c: t.gold }); center(t.modelK, '사진 자리', x + w / 2, y + h / 2 - 9); }
+      return h;
+    };
+    const secTitle = s => { center(t.sec, s, W / 2, y); y += met(t.sec).lh + 24; rect(410, y, 40, 1, t.bar); y += 1 + 84; };
+    const ghost = (a, s) => a.length || !guide ? a : [s];
+
+    // 첫 화면
+    {
+      const top = y, st = doc.tagCaps ? t.tagCaps : t.tag, at = ops.length; y += 118; rect(W / 2 - .5, y, 1, 66, t.gold); y += 66 + 42;
+      const tag = wrapAll(st, lines(doc.tag), 720), name = balance(t.name, ghost(lines(doc.name), '상품 이름'), 720), intro = wrapAll(t.intro, ghost(lines(doc.intro), '소개 글'), 720);
+      if (tag.length) { y += para(st, tag, W / 2, y); if (name.length) y += 22; }
+      y += para(t.name, name, W / 2, y);
+      if (intro.length) {
+        y += 46;
+        if (t.diamond) { const x = W / 2 - 75.5; rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(410, y, 40, 1, t.ink); y += 1; }
+        y += 42; y += para(t.intro, intro, W / 2, y);
+      }
+      y += 124; const back = ops.splice(at); rect(0, top, W, y - top, t.bg2); frame(26, top + 26, W - 52, y - top - 52, t.heroFrame); ops.push(...back);
+      block('hero', top, y - top); prev = 'hero';
+    }
+
+    // 컬러 제목 · 사진 묶음 · 설명 글 (자유 순서)
+    arr(doc.flow).forEach((f, i) => {
+      f = obj(f); const top = y;
+      if (f.t === 'color') {
+        const s = str(f.name) || (guide ? 'COLOR' : ''); if (!s) return; const st = fit(t.chapter, s, 600), w = width(st, s), m = met(st); cut(y); y += prev === 'text' ? 120 : 124;
+        if (dot(f.hex)) { chip(421, y, 18, f.hex); y += 48; } const x = W / 2 - w / 2 - 96, by = y + (m.lh - 1) / 2; rect(x, by, 72, 1, t.line); text(st, s, x + 96, y); rect(x + 96 + w + 24, by, 72, 1, t.line); y += m.lh + 62;
+        block('color', top, y - top, i); prev = 'color';
+      } else if (f.t === 'photos') {
+        const ids = arr(f.ids).map((id, j) => [id, j]).filter(x => has(x[0])); if (!ids.length && guide) ids.push([null, 0]);
+        ids.forEach(([id, j], n) => {
+          if (n || prev === 'photos') y += 16; cut(y, prev === 'color' && !n ? 1 : 0); const p = has(id) ? P[id] : {}, w = Math.max(80, Math.min(W, +p.width || W));
+          const h = pic(id, (W - w) / 2, y, w, { sh: w < W ? t.shPhoto : 0 }); block('photo', y, h, i, j); y += h;
+        });
+        if (ids.length) prev = 'photos';
+      } else if (f.t === 'text') {
+        const ps = ghost(arr(f.paras).map(lines).filter(a => a.length), ['설명 글']).map(a => wrapAll(t.note, a, 640)); if (!ps.length) return; cut(y); y += 118;
+        const lh = met(t.note).lh, h = 74 + 70 + ps.reduce((n, a) => n + a.length * lh, 0) + 32 * (ps.length - 1);
+        rect(70, y, 720, h, t.bg2); frame(82, y + 12, 696, h - 24, t.cardFrame); rect(W / 2, y - 34, 1, 68, t.gold);
+        let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += para(t.note, a, W / 2, yy); }); y += h + 30;
+        block('text', top, y - top, i); prev = 'text';
+      }
+    });
+
+    // DETAIL
+    {
+      const its = arr(doc.detail).map((d, i) => ({ i, ls: lines(obj(d).labels), id: obj(d).photo, pos: obj(d).pos })).filter(d => d.ls.length || has(d.id) || guide);
+      if (its.length) {
+        const top = y; cut(y); y += 160; secTitle('DETAIL'); const st = t.dlabel;
+        its.forEach((d, n) => {
+          if (n) y += 116; cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = Math.min(pw, pw > 700 ? 760 : 640), ls = wrapAll(st, d.ls, 760), pics = has(d.id) || guide;
+          const label = () => { y += para(st, ls, W / 2, y); rect(W / 2 - 12, y + 16, 24, 1, t.bar); y += 17; };
+          if (ls.length && d.pos !== 'bottom') { label(); if (pics) y += 34; }
+          y += pic(d.id, (W - w) / 2, y, w, { sh: t.shDetail, ratio: 1 });
+          if (ls.length && d.pos === 'bottom') { if (pics) y += 38; label(); }
+          block('detail', y0, y - y0, d.i);
+        });
+        y += 140; blocks.push({ key: 'detail', y: top, h: y - top }); prev = 'detail';
+      }
+    }
+
+    // COLOR (카드형 / 6칸형)
+    {
+      const C = obj(doc.colors), its = arr(C.items).map(c => ({ s: str(obj(c).name), hex: obj(c).hex, id: obj(c).photo })).filter(c => c.s || has(c.id) || guide);
+      if (its.length) {
+        const top = y, at = ops.length; cut(y); y += 160; secTitle('COLOR');
+        const tagline = (st, s, hex, gap, cx, y, max) => { st = fit(st, s, max - 13 - gap); const d = dot(hex) ? 13 + (s ? gap : 0) : 0, w = d + (s ? full(st, s) : 0), m = met(st), x = cx - w / 2; if (d) chip(x, y + (m.lh - 13) / 2, 13, hex); text(st, s, x + d, y); return m.lh; };
+        if (C.mode === 'grid') {
+          for (let r = 0; r < its.length; r += 3) {
+            if (r) { cut(y + 13, 1); y += 26; } const row = its.slice(r, r + 3), m = met(t.sw), hs = row.map(c => 26 + (has(c.id) ? high(c.id, 200) + 20 : guide ? 236 : 0) + m.lh + 24), h = Math.max(...hs), x0 = W / 2 - (row.length * 258 - 26) / 2;
+            row.forEach((c, n) => { const x = x0 + n * 258; shade(x, y, 232, h, t.shSw); rect(x, y, 232, h, '#ffffff'); const ph = pic(c.id, x + 16, y + 26, 200, { ratio: 1.08 }); tagline(t.sw, c.s, c.hex, 11, x + 116, y + 26 + (ph ? ph + 20 : 0), 208); });
+            y += h;
+          }
+        } else its.forEach((c, n) => {
+          if (n) y += 96; cut(y, n ? 0 : 1); y += tagline(t.cname, c.s, c.hex, 16, W / 2, y, 720);
+          if (has(c.id) || guide) { y += 30; const h = (has(c.id) ? high(c.id, 440) : 550) + 92; shade(146, y, 568, h, t.shCard); rect(146, y, 568, h, '#ffffff'); pic(c.id, 210, y + 46, 440); y += h; }
+        });
+        y += 150; const own = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...own); block('colors', top, y - top); prev = 'colors';
+      }
+    }
+
+    // FABRIC INFO · SIZE
+    {
+      const fab = arr(doc.fabric).map(r => [str(arr(r)[0]), str(arr(r)[1])]).filter(r => r[1]), Z = obj(doc.size);
+      let rows = arr(Z.rows).map(r => [str(arr(r)[0]), arr(arr(r)[1]).map(str)]).filter(r => r[1].some(Boolean)), head = arr(Z.head).map(str);
+      const n = Math.max(head.length, 0, ...rows.map(r => r[1].length)), keep = [...Array(n).keys()].filter(i => rows.some(r => r[1][i]));
+      head = keep.map(i => head[i] || ''); rows = rows.map(r => [r[0], keep.map(i => r[1][i] || '')]); const zt = str(Z.title), zf = str(Z.fabric), size = rows.length || zf;
+      if (fab.length || size) {
+        const top = y; cut(y); y += 160; secTitle(fab.length ? 'FABRIC INFO' : 'SIZE'); const fy = y;
+        if (fab.length) {
+          rect(70, y, 720, 1, t.ink); y += 1;
+          for (let r = 0; r < fab.length; r += 3) {
+            const row = fab.slice(r, r + 3).map(([k, v]) => [wrapAll(t.fabK, k ? [k] : [], 216), wrapAll(t.fabV, [v], 216)]), h = Math.max(...row.map(([k, v]) => 32 + k.length * met(t.fabK).lh + 11 + v.length * met(t.fabV).lh + 30)) + 1;
+            for (let c = 0; c < 3; c++) {
+              const x = 70 + c * 240, cx = x + 120 - (c < 2 ? .5 : 0); if (row[c]) { const kh = para(t.fabK, row[c][0], cx, y + 32); para(t.fabV, row[c][1], cx, y + 32 + kh + 11); }
+              if (row[c]) { rect(x, y + h - 1, 240, 1, t.line); if (c < 2) rect(x + 239, y, 1, h - 1, t.line); }
+            }
+            y += h;
+          }
+          block('fabric', top, y - top + (size ? 0 : 140));
+        }
+        if (size) {
+          if (fab.length) y += 124; const sy = fab.length ? y : top; if (fab.length) cut(y);
+          if (zt) { const st = fit(t.sizeT, zt, 720); center(st, zt, W / 2, y); y += met(st).lh; }
+          const fabLine = () => {
+            const e = t.em, m = met(e), ew = width(e, 'FABRIC') + e.ls + t.emPad[0] + t.emPad[1] + 2, eh = m.lh + 12, a = wrap(t.sizeFab, zf, 720 - ew - 14), tw = Math.max(...a.map(s => width(t.sizeFab, s))), sl = met(t.sizeFab).lh, h = Math.max(eh, a.length * sl), x = W / 2 - (ew + 14 + tw) / 2, ey = y + (h - eh) / 2;
+            frame(x, ey, ew, eh, t.ink); text(e, 'FABRIC', x + 1 + t.emPad[0], ey + 6); a.forEach((s, i) => text(t.sizeFab, s, x + ew + 14, y + (h - a.length * sl) / 2 + i * sl)); y += h;
+          };
+          if (zf && !Z.fabricAfter) { if (zt) y += 30; fabLine(); }
+          if (rows.length) {
+            if (zf && !Z.fabricAfter || zt) y += 38; const multi = rows.some(r => r[0]), cols = keep.length + (multi ? 1 : 0), cw = 720 / cols, cx = i => 70 + cw * (i + .5), max = cw - 8;
+            if (head.some(Boolean)) {
+              const cells = head.map(s => { const a = s ? wrap(t.th, width(t.th, s) > max ? s.replace(/(\S)\(/g, '$1 (') : s, max) : [], w = Math.max(0, ...a.map(s => width(t.th, s))); return [w > max ? smaller(t.th, Math.max(.35, max / w)) : t.th, a]; }), nl = Math.max(...cells.map(c => c[1].length)), lh = met(t.th).lh, h = 34.5 + nl * lh;
+              rect(70, y + .5, 720, h, t.bg2); rect(70, y, 720, 1, t.ink); cells.forEach(([st, a], i) => para(st, a, cx(i + (multi ? 1 : 0)), y + 17.5 + .5 + (nl - a.length) * lh / 2)); y += .5 + h;
+            } else { rect(70, y, 720, 1, t.ink); y += .5; }
+            rows.forEach((r, n) => {
+              const o = n ? .5 : 0, m = met(t.td), h = 15 + m.lh + 14 + .5 + o; if (multi && r[0]) center(fit(t.sz, r[0], max), r[0], cx(0), y + 15 + o);
+              r[1].forEach((v, i) => { if (v) center(fit(t.td, v, max), v, cx(i + (multi ? 1 : 0)), y + 15 + o); }); y += h; rect(70, y - .5, 720, 1, t.line);
+            }); y += .5;
+          }
+          if (zf && Z.fabricAfter) { if (zt || rows.length) y += 38; fabLine(); }
+          block('size', sy, y - sy + 140);
+        }
+        y += 140; prev = 'info';
+      }
+    }
+
+    // 리뷰 선물
+    {
+      const G = obj(doc.gift), ls = wrapAll(t.gift, lines(G.lines), 720);
+      if (G.on && (ls.length || has(G.photo))) {
+        const top = y, at = ops.length; cut(y); y += 124; center(t.star, '★', W / 2, y); y += met(t.star).lh; if (ls.length) { y += 24; y += para(t.gift, ls, W / 2, y); }
+        if (has(G.photo) || guide) { y += 58; y += pic(G.photo, 220, y, 420, { blend: 'multiply' }); }
+        y += 136; const own = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...own); block('gift', top, y - top);
+      }
+    }
+
+    // MODEL INFORMATION
+    {
+      const M = obj(doc.model), rows = arr(M.rows).map(r => [str(arr(r)[0]), str(arr(r)[1])]).filter(r => r[1]);
+      if (M.on && rows.length) {
+        const top = y; cut(y); y += 124; center(t.modelT, 'MODEL INFORMATION', W / 2, y); y += met(t.modelT).lh + 46; const per = rows.length <= 3 ? 3 : 4, cw = per === 3 ? 220 : 180, max = cw - 12;
+        const cell = (st, s) => { const w = full(st, s); if (w <= max / .6) return [fit(st, s, max), s ? [s] : []]; st = smaller(st, .6); return [st, wrap(st, s, max)]; };   // 조금 길면 글자를 줄이고, 많이 길면 줄을 바꿈
+        for (let r = 0; r < rows.length; r += per) {
+          if (r) y += 34; const row = rows.slice(r, r + per).map(([k, v]) => [cell(t.modelK, k), cell(t.modelV, v)]), x0 = W / 2 - row.length * cw / 2, kh = Math.max(1, ...row.map(c => c[0][1].length)) * met(t.modelK).lh, h = 16 + kh + Math.max(...row.map(c => c[1][1].length)) * met(t.modelV).lh;
+          row.forEach(([k, v], i) => { const x = x0 + i * cw, cx = x + cw / 2 + (i ? .5 : 0); if (i) rect(x, y, 1, h, t.line); para(...k, cx, y + 4); para(...v, cx, y + 12 + kh); }); y += h;
+        }
+        y += 128; block('model', top, y - top);
+      }
+    }
+
+    // 안내 (어두운 칸)
+    {
+      const N = obj(doc.notice), its = arr(N.items).map(n => ({ s: str(obj(n).title), ls: lines(obj(n).lines) })).filter(n => n.s || n.ls.length);
+      if (N.on && its.length) {
+        const top = y, at = ops.length; cut(y); y += 96;
+        its.forEach((n, i) => {
+          cut(y, i ? 0 : 1); rect(70, y, 720, 1, t.darkLine); y += 35; const hl = met(t.nT).lh, pl = met(t.nP).lh, a = n.s ? wrap(t.nT, n.s, 186) : [], b = n.ls.flatMap(s => rich(t.nP, t.nB, s, 510));
+          a.forEach((s, k) => text(t.nT, s, 70, y + k * hl)); b.forEach((row, k) => { let x = 280; row.forEach(([st, s]) => { text(st, s, x, y + k * pl); x += width(st, s); }); }); y += Math.max(a.length * hl, b.length * pl) + 33;
+        }); rect(70, y, 720, 1, t.darkLine); y += 1 + 104;
+        const own = ops.splice(at); rect(0, top, W, y - top, t.dark); ops.push(...own); block('notice', top, y - top);
+      }
+    }
+
+    ops.forEach(reach); const photoIds = [...new Set(ops.filter(o => o.k === 'img').map(o => o.id))];
+    return { width: W, height: y, theme, blocks, cuts: cuts.filter(c => c.y > 0 && c.y < y).sort((a, b) => a.y - b.y || a.level - b.level), ops, photoIds };
+  }
+  // **굵게** 가 섞인 한 줄 → 줄마다 [[모양, 글]…]
+  function rich(st, bold, s, max) {
+    const parts = s.split('**'), odd = parts.length % 2 === 0; if (odd || parts.length === 1) return s ? wrap(st, s, max).map(x => [[st, x]]) : [[]];
+    const out = [[]]; let x = 0;
+    parts.forEach((p, i) => { const f = i % 2 ? bold : st; for (const w of p.match(/ +|[^ ]+/g) || []) { const n = width(f, w); if (x && x + n > max && w.trim()) { out.push([]); x = 0; } if (!x && !w.trim()) continue; const row = out[out.length - 1], last = row[row.length - 1]; last && last[0] === f ? last[1] += w : row.push([f, w]); x += n; } });
+    return out;
+  }
+  // 이 그림 조각이 닿는 세로 범위 (필요한 부분만 그리려고)
+  function reach(o) {
+    if (o.k === 'text') { o.y0 = o.y - o.st.px * 1.3; o.y1 = o.y + o.st.px * .7; }
+    else if (o.k === 'shadow') { const [dy, b, sp] = o.sh; o.y0 = o.y + dy - sp - b * 1.6; o.y1 = o.y + o.h + dy + sp + b * 1.6; }
+    else if (o.k === 'chip' || o.k === 'diamond') { o.y0 = o.y - 6; o.y1 = o.y + o.d + 6; }
+    else { o.y0 = o.y - 1; o.y1 = o.y + o.h + 1; }
+  }
+
+  /* ── 그리기 ── top · height 는 그림 픽셀(정수). 조각으로 나눠 그려도 이음매가 안 보이게 모서리를 픽셀에 맞춤 */
+  function paint(ctx, L, pool, o) {
+    const s = o.scale, top = Math.round(o.top || 0), pw = o.width || Math.round(W * s), ph = o.height, R = Math.round, a = top / s, b = (top + ph) / s;
+    const box = q => { const x = R(q.x * s), y = R(q.y * s); return [x, y - top, Math.max(1, R((q.x + q.w) * s) - x), Math.max(1, R((q.y + q.h) * s) - y)]; };
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pw, ph); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.textRendering = 'optimizeLegibility';
+    for (const q of L.ops) {
+      if (q.y1 < a || q.y0 > b) continue;
+      if (q.k === 'rect') { ctx.fillStyle = q.c; ctx.fillRect(...box(q)); }
+      else if (q.k === 'frame') { const [x, y, w, h] = box(q), l = Math.max(1, R(s)); ctx.fillStyle = q.c; ctx.fillRect(x, y, w, l); ctx.fillRect(x, y + h - l, w, l); ctx.fillRect(x, y + l, l, h - 2 * l); ctx.fillRect(x + w - l, y + l, l, h - 2 * l); }
+      else if (q.k === 'text') {
+        ctx.setTransform(s, 0, 0, s, 0, -top); ctx.font = fontOf(q.st); ctx.fillStyle = q.st.c;
+        if (q.st.ls) { const r = spread(q.st, q.s); r.g.forEach((c, i) => { if (c !== ' ') ctx.fillText(c, q.x + r.xs[i], q.y); }); } else ctx.fillText(q.s, q.x, q.y);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else if (q.k === 'img') {
+        const [x, y, w, h] = box(q), im = pool && pool.now(q.id); if (q.blend) ctx.globalCompositeOperation = q.blend;
+        if (im) ctx.drawImage(im, x, y, w, h); else { ctx.fillStyle = 'rgba(0,0,0,.05)'; ctx.fillRect(x, y, w, h); } ctx.globalCompositeOperation = 'source-over';
+      } else if (q.k === 'shadow') { // 그림자만 남게 상자는 화면 밖에 그림
+        const [dy, blur, sp, c] = q.sh, [x, y, w, h] = box(q), k = sp * s, far = 20000; if (w + 2 * k <= 0 || h + 2 * k <= 0) continue;
+        ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = blur * s; ctx.shadowOffsetX = far; ctx.shadowOffsetY = dy * s; ctx.fillStyle = '#000'; ctx.fillRect(x - k - far, y - k, w + 2 * k, h + 2 * k); ctx.restore();
+      } else if (q.k === 'chip') {
+        const r = q.d / 2, disc = (rr, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(q.x + r, q.y + r, rr, 0, 7); ctx.fill(); }; ctx.setTransform(s, 0, 0, s, 0, R(q.y * s) - q.y * s - top);
+        if (q.c) { disc(r + 4, q.ring); disc(r + 3, '#ffffff'); disc(r, q.c); ctx.strokeStyle = 'rgba(0,0,0,.14)'; } else { ctx.strokeStyle = q.ring; ctx.setLineDash([3, 2.5]); } ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x + r, q.y + r, r - .5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else if (q.k === 'diamond') {
+        const h = q.d / 2; ctx.setTransform(s, 0, 0, s, (q.x + h) * s, (q.y + h) * s - top); ctx.rotate(Math.PI / 4); ctx.strokeStyle = q.c; ctx.lineWidth = 1; ctx.strokeRect(-h + .5, -h + .5, q.d - 1, q.d - 1); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else if (q.k === 'hole') { const [x, y, w, h] = box(q); ctx.fillStyle = 'rgba(0,0,0,.03)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = q.c; ctx.lineWidth = Math.max(1, s); ctx.setLineDash([7 * s, 6 * s]); ctx.strokeRect(x + s, y + s, w - 2 * s, h - 2 * s); ctx.setLineDash([]); }
+    }
+    ctx.restore();
+  }
+  const photosIn = (L, y0, y1) => [...new Set(L.ops.filter(o => o.k === 'img' && o.y1 >= y0 && o.y0 <= y1).map(o => o.id))];
+  // 맥 크롬은 캔버스 글자를 조금 굵게 그림 → 화면에 붙은 캔버스에 이 스타일을 주면 본보기처럼 가늘어짐 (안 붙은 캔버스에는 안 먹음)
+  const thin = cv => { if (!cv.style) return cv; cv.style.webkitFontSmoothing = 'antialiased'; cv.style.MozOsxFontSmoothing = 'grayscale'; return cv; };
+  function hidden(w, h) { const cv = thin(document.createElement('canvas')); cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText += ';position:fixed;left:-99999px;top:0;width:1px;height:1px;pointer-events:none'; document.body.appendChild(cv); return cv; }
+  async function render(canvas, L, pool, o) {
+    o = o || {}; thin(canvas); const scale = o.scale || 1, H = Math.ceil(L.height * scale - 1e-6), top = Math.max(0, Math.round(o.top || 0)), height = Math.max(1, Math.min(o.height == null ? H - top : Math.round(o.height), H - top)), width = Math.round(W * scale);
+    await pool.need(photosIn(L, top / scale, (top + height) / scale)); if (o.signal && o.signal.aborted) return false;
+    if (canvas.width !== width) canvas.width = width; if (canvas.height !== height) canvas.height = height; paint(canvas.getContext('2d'), L, pool, { scale, top, height, width }); return true;
+  }
+  const hit = (L, y) => L.blocks.filter(b => y >= b.y && y < b.y + b.h).sort((a, b) => a.h - b.h)[0] || null;
+
+  /* ── 사진 창고 ── 푼 사진은 max 장까지만 들고 있고 오래된 것부터 버림 (폰 메모리) */
+  class Photos {
+    constructor(get, o) { this.get = get; this.max = o && o.max || 6; this.map = new Map(); this.bad = new Set(); }
+    now(id) { const e = this.map.get(id); return e && e.im || null; }
+    async need(ids) {
+      const list = await Promise.all(ids.map(id => { let e = this.map.get(id); if (e) { this.map.delete(id); this.map.set(id, e); } else { e = { p: null, im: null }; this.map.set(id, e); e.p = this.open(id, e); } return e.p; }));
+      for (const [id, e] of this.map) { if (this.map.size <= Math.max(this.max, ids.length)) break; if (!ids.includes(id) && (e.im || e.done)) this.drop(id); } return list;
+    }
+    async open(id, e) {
+      try { const v = await this.get(id), r = await decode(v); if (this.map.get(id) !== e) { r && r.close && r.close(); return null; } e.im = r && r.im; e.close = r && r.close; if (!e.im) this.bad.add(id); else this.bad.delete(id); }
+      catch (x) { this.bad.add(id); } e.done = true; return e.im;   // 못 연 사진 id 는 pool.bad 에 남음
+    }
+    drop(id) { const e = this.map.get(id); this.map.delete(id); this.bad.delete(id); if (e && e.close) e.close(); }
+    clear() { for (const id of [...this.map.keys()]) this.drop(id); }
+  }
+  async function decode(v) {
+    if (!v) return null; if (typeof v !== 'string' && !(v instanceof Blob)) return { im: v };
+    const im = new Image(), u = typeof v === 'string' ? v : URL.createObjectURL(v); im.decoding = 'async'; im.src = u;
+    try { await im.decode(); } catch (e) { if (u !== v) URL.revokeObjectURL(u); throw e; }
+    return { im, close: () => { im.removeAttribute('src'); if (u !== v) URL.revokeObjectURL(u); } };
+  }
+
+  /* ── 글꼴 받기 ── 쓰는 글자에 필요한 조각만 */
+  let linked = null; const have = new Map();
+  const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('시간 초과')), ms))]);
+  function link() {
+    if (linked) return linked;
+    if (typeof FontFace !== 'undefined') for (const [n, f, weight, style] of OWN) if (![...document.fonts].some(x => x.family.replace(/["']/g, '') === n && x.weight === weight && x.style === style)) document.fonts.add(new FontFace(n, 'url(' + BASE + 'fonts/' + f + '.woff)', { weight, style }));
+    return linked = Promise.all(LINKS.map(href => new Promise(ok => {
+      const old = [...document.querySelectorAll('link[rel=stylesheet]')].find(l => l.href === href); if (old && old.sheet) return ok(true);
+      const l = old || document.createElement('link'), end = v => { if (!v) { linked = null; l.remove(); } ok(v); }; l.addEventListener('load', () => end(true)); l.addEventListener('error', () => end(false)); if (!old) { l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } setTimeout(() => ok(false), 12000);
+    })));
+  }
+  async function loadFonts(L) {
+    const want = new Map(); for (const o of L.ops) if (o.k === 'text') { const st = o.st, k = (st.it ? 'italic ' : '') + st.wt + ' 20px |' + st.f; let e = want.get(k); if (!e) want.set(k, e = new Set()); for (const c of o.s) e.add(c); }
+    const css = await link(), missing = new Set(), jobs = []; let fresh = false;
+    for (const [k, set] of want) {
+      const [font, f] = k.split('|'), names = FAM[f].css.split(',').filter(n => /Detail|Noto Serif|Pretendard/.test(n));
+      for (const n of names) {
+        const key = font + n; let got = have.get(key); if (!got) have.set(key, got = new Set());
+        const need = [...set].filter(c => !got.has(c) && (n === '"Detail Tab"' ? /[\d.,]/.test(c) : n === '"Detail Serif"' ? c < '\u3000' : f !== 'serif' || c >= '\u1100')); if (!need.length) continue;
+        const label = n.replace(/"/g, ''), cssOk = /Detail/.test(n) || css[/Noto/.test(n) ? 0 : 1];
+        jobs.push(within(document.fonts.load(font + n, need.join('')), 15000).then(r => { if (cssOk) need.forEach(c => got.add(c)); else missing.add(label); if (r.length) fresh = true; }, () => missing.add(label)));
+      }
+    }
+    await Promise.all(jobs); if (fresh) forget(); return { ok: !missing.size, missing: [...missing], fresh };
+  }
+  async function prepare(doc, o) { let L = layout(doc, o); const f = await loadFonts(L); if (f.fresh) L = layout(doc, o); L.fonts = { ok: f.ok, missing: f.missing }; return L; }
+
+  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, hidden, lines, str };
+})();
