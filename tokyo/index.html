@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://gmlrms1016-dotcom.github.io/tokyo/card.png">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#EFF2F6">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -23,7 +23,8 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <script>
 (function(){var d=document,m={};try{m=JSON.parse(localStorage.getItem('tk.me'))||{}}catch(e){}
-var q=matchMedia('(prefers-color-scheme: dark)');window.setTheme=function(t){if(t!==undefined)m.theme=t;var k=m.theme==='d'||m.theme!=='l'&&q.matches;d.documentElement.dataset.t=k?'d':'l';var c=d.querySelector('meta[name=theme-color]');if(c)c.content=k?'#0B1119':'#EFF2F6'};setTheme();q.addEventListener('change',function(){setTheme()});
+/* 늘 밝은 화면 (폰의 다크 모드를 따라가지 않음) · 설정 맨 아래에서 직접 어둡게 고른 폰만 어둡게 */
+window.setTheme=function(t){if(t!==undefined)m.theme=t;var k=m.theme==='d';d.documentElement.dataset.t=k?'d':'l';var c=d.querySelector('meta[name=theme-color]');if(c)c.content=k?'#0B1119':'#EFF2F6';c=d.querySelector('meta[name=color-scheme]');if(c)c.content=k?'dark':'light'};setTheme();
 if(m.zoom)d.documentElement.style.setProperty('--z',m.zoom);
 if(navigator.standalone)d.documentElement.dataset.sa='1'; /* 홈 화면 앱: 아이폰이 상태 줄 바로 아래를 흐리게 해서 조금 내려 씀 */
 /* 아이폰은 매니페스트가 없어야 홈 화면 아이콘이 지금 주소(열쇠가 든 주소)를 그대로 기억함 */
