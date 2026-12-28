@@ -1,5 +1,5 @@
 // 인터넷 없이 열리게 — 앱 파일은 버전마다 통째로, 지도 조각과 라이브러리는 쓴 것만 저장
-const V = 'tk-12281715', F = ['./', 'style.css', 'app.js', 'ui.js', 'more.js', 'sync.js', 'map.js', 'core.js', 'state.js', 'icons.js', 'data/places.js', 'data/prep.js', 'data/info.js', 'data/phrases.js', 'data/poi.json', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'], KEEP = ['tk-map', 'tk-cdn', 'tk-cal'];
+const V = 'tk-12281951', F = ['./', 'style.css', 'app.js', 'ui.js', 'more.js', 'sync.js', 'map.js', 'core.js', 'state.js', 'icons.js', 'data/places.js', 'data/prep.js', 'data/info.js', 'data/phrases.js', 'data/poi.json', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'], KEEP = ['tk-map', 'tk-cdn', 'tk-cal'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('tk-') && k !== V && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const first = async (box, r) => { const c = await caches.open(box), h = await c.match(r.url); if (h) return h; const n = await fetch(r); if (n.ok && n.type !== 'opaque') c.put(r.url, n.clone()); return n; };

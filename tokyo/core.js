@@ -113,32 +113,73 @@ export function ride(a, b, pa, pb) { // 걷기 1.1km 까지 · 그보다 멀면 
 /* ───────── 하루 시간표 : 순서와 정한 시각만 저장하고 나머지 시각은 그때그때 계산 ─────────
    items: [{ id, p(장소), stay, mv(직접 적은 이동 분), fix(정한 시각 분), kind }]  →  rows: [{ mv, how, leave, start, end, wait, warn }] */
 export const PAD = 10; // 정한 시각보다 먼저 도착할 여유
-export function timeline({ date, start = 600, base, items, night = 0 }) {
-  let t = start, pos = base, pp = null; const rows = [], sset = date ? sun(date)[1] : 1050;
-  for (const it of items) {
-    const p = it.p, w = []; let here = p?.la ? [p.la, p.lo] : null; const r = it.kind === 'rest' || !here ? { min: 0, how: '' } : ride(pos, here, pp, p), mv = it.mv ?? r.min, arr = t + mv, H = p ? hoursOn(p, date) : null, stay = it.stay ?? p?.stay ?? 60; let st;
-    if (it.fix != null) { st = it.fix; if (arr > st) w.push({ k: 'late', t: `앞 일정이 늦게 끝나요. ${m2(st)}까지 ${dur(arr - st)} 모자라요` }); }
-    else { st = arr; if (it.meal === 'L') st = Math.max(st, 660); if (it.meal === 'D') st = Math.max(st, 1020); if (p?.best === 'night') st = Math.max(st, sset - 30); if (p?.best === 'evening') st = Math.max(st, 960); if (H && st < H.open && H.open < 1440) st = H.open; }
-    const end = st + stay, c = date ? closedOn(p, date) : { closed: false };
-    if (c.closed) w.push({ k: 'closed', t: c.why }); else if (H && !(H.open === 0 && H.close >= 1440)) {
-      if (it.fix != null && st < H.open) w.push({ k: 'hours', t: `${m2(H.open)}에 열어요` });
-      if (H.last != null && st > H.last) w.push({ k: 'hours', t: `${m2(H.last)}까지만 들어갈 수 있어요` }); else if (st >= H.close) w.push({ k: 'hours', t: `${m2(H.close)}에 닫아요` }); else if (end > H.close + 5) w.push({ k: 'short', t: `${m2(H.close)}에 닫아서 ${dur(H.close - st)}만 볼 수 있어요` });
-    }
-    rows.push({ id: it.id, it, mv, est: it.mv == null, how: r.how, k: r.k, leave: st - mv - (it.fix != null ? PAD : 0), start: st, end, wait: Math.max(0, st - arr - (it.fix != null ? PAD : 0)), warn: w });
-    t = end; if (here) { pos = here; pp = p; }
+/* 한 곳 : t 에 pos 를 떠나 it 에 가면 언제 시작해서 언제 끝나는지 (leg = 다시 짤 때 지금 자리에서 잰 이동) */
+function visit(t, pos, pp, it, date, sset, leg) {
+  const p = it.p, w = [], here = p?.la ? [p.la, p.lo] : null, r = leg || (it.kind === 'rest' || !here ? { min: 0, how: '' } : ride(pos, here, pp, p)), mv = leg ? leg.min : it.mv ?? r.min, arr = t + mv, H = p ? hoursOn(p, date) : null, stay = it.stay ?? p?.stay ?? 60; let st;
+  if (it.fix != null) { st = it.fix; if (arr > st) w.push({ k: 'late', t: `앞 일정이 늦게 끝나요. ${m2(st)}까지 ${dur(arr - st)} 모자라요` }); }
+  else { st = arr; if (it.meal === 'L') st = Math.max(st, 660); if (it.meal === 'D') st = Math.max(st, 1020); if (p?.best === 'night') st = Math.max(st, sset - 30); if (p?.best === 'evening') st = Math.max(st, 960); if (H && st < H.open && H.open < 1440) st = H.open; }
+  let end = st + stay; const c = date ? closedOn(p, date) : { closed: false };
+  if (c.closed) w.push({ k: 'closed', t: c.why }); else if (H && !(H.open === 0 && H.close >= 1440)) {
+    if (it.fix != null && st < H.open) w.push({ k: 'hours', t: `${m2(H.open)}에 열어요` });
+    if (H.last != null && st > H.last) w.push({ k: 'hours', t: `${m2(H.last)}까지만 들어갈 수 있어요` }); else if (st >= H.close) w.push({ k: 'hours', t: `${m2(H.close)}에 닫아요` }); else if (end > H.close + 5) w.push({ k: 'short', t: `${m2(H.close)}에 닫아서 ${dur(H.close - st)}만 볼 수 있어요` });
+    if (it.cut && st < H.close) end = Math.min(end, H.close); // 다시 짠 날의 하루짜리는 닫을 때까지만
   }
-  const b = pos && base && pos !== base ? ride(pos, base, pp, null) : { min: 0 };
+  return { id: it.id, it, mv, est: !!leg || it.mv == null, how: r.how, k: r.k, leave: st - mv - (it.fix != null ? PAD : 0), start: st, end, wait: Math.max(0, st - arr - (it.fix != null ? PAD : 0)), warn: w };
+}
+/* re = 다시 짠 기준 { t: 떠나는 시각, id: 첫 곳, mv, walk, from(it): 여기부터인지 } : 그 앞(다녀온 곳)은 그대로 두고, 그 뒤는 t 부터 다시 셈 */
+export function timeline({ date, start = 600, base, items, re = null, home = base }) { // home = 돌아갈 숙소 (비행기로 온 날은 떠난 곳(base)이 공항이라 다름)
+  let t = start, pos = base, pp = null, on = 0; const rows = [], sset = date ? sun(date)[1] : 1050;
+  for (const it of items) {
+    let leg = null; if (re && !on && re.from(it)) { on = 1; t = re.t; for (const r of rows) { if (r.end > t) { r.end = t; if (r.start >= t) { r.start = t; r.wait = 0; } } r.warn = []; } }
+    if (on && !re.from(it)) { const r = visit(re.t, pos, pp, it, date, sset, { min: 0, how: '' }); r.start = r.end = re.t; r.wait = 0; r.warn = []; rows.push(r); continue; } // 다시 짠 뒤쪽에 섞인 다녀온 곳은 시간을 안 씀
+    if (on === 1 && it.p?.la) { on = 2; if (it.id === re.id) leg = { min: re.mv, how: re.walk ? 'walk' : 'train' }; } // 지금 자리에서 잰 이동은 처음 가는 곳에만 (그 앞에 쉬는 시간이 있어도)
+    const r = visit(t, pos, pp, it, date, sset, leg); if (leg) r.re = 1; rows.push(r); t = r.end; if (it.p?.la) { pos = [it.p.la, it.p.lo]; pp = it.p; }
+  }
+  const b = on === 1 && !re.id && re.mv ? { min: re.mv } : pos && home && pos !== home ? ride(pos, home, pp, null) : { min: 0 }; // 다시 짠 뒤에 장소가 없으면 지금 자리에서 숙소로
   return { rows, end: t, home: t + b.min, back: b.min };
 }
 
 /* ───────── 일정 초안 ─────────
    places: 후보(먼저 넣고 싶은 순서) · days: [{ n, date, from, to, keep: [이미 있는 items] }] · full = 하루가 다 가는 곳 */
 const perm = (n, f) => { const a = [...Array(n).keys()], c = Array(n).fill(0); f(a); for (let i = 0; i < n;) if (c[i] < i) { const k = i % 2 ? c[i] : 0;[a[k], a[i]] = [a[i], a[k]]; f(a); c[i]++; i = 0; } else c[i++] = 0; };
-const dayCost = (T, d, L) => { let c = 0; for (const r of T.rows) { c += r.mv + r.wait * 0.6; for (const w of r.warn) c += w.k === 'closed' ? 900 : w.k === 'short' ? 120 : 400; const f = r.it.p?.cat === 'food' && !r.it.p.cafe; if (f) c += r.start < 660 ? (660 - r.start) * 2 : r.start > 810 && r.start < 1020 ? Math.min(r.start - 810, 1020 - r.start) * 1.5 : 0; if (r.it.p?.best === 'morning') c += Math.max(0, r.start - 690) * 0.8; } c += T.back + Math.max(0, T.home - d.to) * 4; return c; };
+const rowCost = r => { let c = r.mv + r.wait * 0.6; for (const w of r.warn) c += w.k === 'closed' ? 900 : w.k === 'short' ? 120 : 400; const f = r.it.p?.cat === 'food' && !r.it.p.cafe; if (f) c += r.start < 660 ? (660 - r.start) * 2 : r.start > 810 && r.start < 1020 ? Math.min(r.start - 810, 1020 - r.start) * 1.5 : 0; if (r.it.p?.best === 'morning') c += Math.max(0, r.start - 690) * 0.8; return c; };
+export const cost = T => T.rows.reduce((c, r) => c + rowCost(r), 0) + T.back;
+const dayCost = (T, d) => T.rows.reduce((c, r) => c + rowCost(r), 0) + T.back + Math.max(0, T.home - d.to) * 4;
 export function arrange(d, base, L) { // 하루 안에서 제일 나은 순서 (6곳까지 모두 해 봄)
   const keep = d.keep || [], n = L.length; let best = null; if (!n) return { items: keep, cost: 0, T: timeline({ date: d.date, start: d.from, base, items: keep }) };
   const all = [...keep, ...L]; const go = o => { const items = o.map(i => all[i]), T = timeline({ date: d.date, start: d.from, base, items }), c = dayCost(T, d, items); if (!best || c < best.cost - 1e-9) best = { items, cost: c, T }; };
   if (all.length <= 6) perm(all.length, go); else go(all.map((_, i) => i)); return best;
+}
+/* ───────── 오늘 남은 곳만 다시 짜기 ─────────
+   t0 에 from 을 떠나서 : 정한 시각(fix)은 그대로 두고, 닫기 전 · 마지막 입장 전에 다 보고 to 까지 숙소에 갈 수 있는 순서를 모두 따져 봄
+   L(지금 순서) : { id, p, stay, fix, kind, mv, prev(지금 앞 곳), must(꼭 넣음), soft(시간이 안 맞아도 넣음), v(하트), last(떠나는 비행기) }
+   고르는 기준 = 많이 들르기 → 하트 → 이동 · 기다림이 적은 순서 (이동은 어림이라 SWAP 분보다 덜 줄면 지금 순서를 안 바꿈) */
+export const LATE = 1365, SWAP = 3; // 숙소에 22:45 까지 (일정 화면의 “빡빡해요” 와 같은 기준)
+const minStay = it => { const s = it.stay ?? it.p?.stay ?? 60; return it.p?.full ? s / 2 : s - 5; }; // 하루짜리는 절반만 볼 수 있어도 감
+export function replan({ date, t0, from, fp = null, base, to = LATE, L, cap = 4e5 }) {
+  const sset = date ? sun(date)[1] : 1050, X = L.filter(i => i.fix != null).sort((a, b) => !!a.last - !!b.last || a.fix - b.fix), F = L.filter(i => i.fix == null), fly = X.at(-1)?.last ? 1 : 0, lax = F.some(i => i.soft && i.p?.la), N = F.length, at = i => i.p?.la ? [i.p.la, i.p.lo] : null, ix = new Map(L.map((x, i) => [x, i]));
+  const homeOf = i => fly || !at(i) ? 0 : ride(at(i), base, i.p, null).min;
+  // 이 시각까지 도착해야 하는 한계 (넘으면 못 봄)
+  const lim = F.map(i => { if (i.soft) return 1e9; const p = i.p, st = i.stay ?? p?.stay ?? 60; if (date && closedOn(p, date).closed) return -1; const H = p ? hoursOn(p, date) : null; let m = fly || i.cut && H && H.close + homeOf(i) <= to ? 1e9 : to - st - homeOf(i); if (H && !(H.open === 0 && H.close >= 1440)) m = Math.min(m, H.close - minStay(i), H.close - 1, H.last ?? 1e9); const lo = visit(0, at(i), p, i, date, sset, { min: 0 }).start; return lo > m ? -1 : m; });
+  const inn = F.map(i => { const h = at(i); if (!h) return 0; let m = i.mv ?? 1e9; for (const o of [...L.filter(x => x !== i && at(x)).map(x => [at(x), x.p]), [from, fp]]) m = Math.min(m, ride(o[0], h, o[1], i.p).min); return m; });
+  const fe = X.map((_, k) => Math.min(...X.slice(k).map(x => x.fix + (x.stay ?? 60)))); // 예약끼리 겹치면 시각이 뒤로 갈 수 있음
+  let best = null, n = 0; const used = F.map(() => 0);
+  const go = (t, pos, pp, prev, xi, seq, cnt, val, cost, hard, must) => {
+    if (n++ > cap) return;
+    if (xi === X.length && !must) { const b = fly || !pos ? 0 : ride(pos, base, pp, null).min, c = cost + b + (fly ? 0 : Math.max(0, t + b - to) * 4); if (!best || cnt > best.cnt || cnt === best.cnt && (val > best.val || val === best.val && c < best.cost - 1e-9)) best = { cnt, val, cost: c, seq: seq.slice() }; }
+    if (fly && xi === X.length) return;
+    let mc = cnt, mv = val; const tm = xi < X.length ? Math.min(t, fe[xi]) : t; for (let i = 0; i < N; i++) if (!used[i] && !F[i].must && tm + inn[i] <= lim[i]) { mc++; mv += F[i].v || 0; } if (best && (mc < best.cnt || mc === best.cnt && (mv < best.val || mv === best.val && cost >= best.cost - 1e-9))) return;
+    const K = [], leg = i => i.mv != null && i.prev !== prev ? { ...i, mv: null } : i, turn = i => { let c = 0; for (const y of seq) if (ix.get(y) > ix.get(i)) c += SWAP; return c; };
+    for (let i = 0; i < N; i++) if (!used[i]) { const r = visit(t, pos, pp, leg(F[i]), date, sset); if (t + r.mv > lim[i]) continue; K.push([rowCost(r) + turn(F[i]), i, r]); }
+    if (xi < X.length) { const x = X[xi], r = visit(t, pos, pp, leg(x), date, sset); if (!(hard && t + r.mv > x.fix - PAD) || x.last && (hard === 1 || lax)) K.push([rowCost(r) + turn(x), -1, r]); }
+    K.sort((a, b) => a[0] - b[0]);
+    for (const [c, i, r] of K) { const it = i < 0 ? X[xi] : F[i], h = at(it), np = h || pos, q = h ? it.p : pp; seq.push(it); if (i < 0) go(r.end, np, q, it.id, xi + 1, seq, cnt, val, cost + c, 0, must); else { used[i] = 1; go(r.end, np, q, it.id, xi, seq, cnt + (it.must ? 0 : 1), val + (it.must ? 0 : it.v || 0), cost + c, it.soft ? hard || 1 : 2, must - (it.must ? 1 : 0)); used[i] = 0; } seq.pop(); }
+  };
+  go(t0, from, fp, null, 0, [], 0, 0, 0, 0, F.filter(i => i.must).length);
+  const seq = best?.seq || L.slice(), out = L.filter(i => !seq.includes(i));
+  // 왜 안 되는지 : 지금 바로 그곳으로 가도 안 되는지부터
+  const why = i => { const r = visit(t0, from, fp, { ...i, mv: null }, date, sset); if (r.warn.length && !(i.p?.full && r.warn[0].k === 'short' && r.start <= lim[F.indexOf(i)])) return r.warn[0].t; const h = r.end + homeOf(i); return !fly && h > to ? `지금 가도 숙소에 ${m2(h)}쯤 도착해요` : '다른 곳까지 가기엔 시간이 모자라요'; };
+  return { seq, out: out.map(i => ({ it: i, why: why(i) })), cost: best?.cost ?? null, cnt: best?.cnt || 0, val: best?.val || 0, n, all: n <= cap };
 }
 const mid = L => [L.reduce((s, p) => s + p.la, 0) / L.length, L.reduce((s, p) => s + p.lo, 0) / L.length];
 export function draft({ places, more = [], days, base, restEvery = 4 }) {

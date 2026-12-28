@@ -87,7 +87,7 @@ act({
 });
 export function icsEv(bk, lv, al) {
   const E = [], T = X.trip(); if (bk) for (const b of X.books()) if (b.date) E.push({ uid: b.id, date: b.date, ...(b.t ? { min: C.mm(b.t), end: C.mm(b.t) + 60, alarms: [b.kind === 'flight' ? 180 : 60] } : { allDay: 1, endDate: b.kind === 'hotel' && b.date2 ? C.addDays(b.date2, -1) : b.date }), title: bname(b), place: X.P(b.place)?.ja || '', note: [b.code && '예약 번호 ' + b.code, b.note].filter(Boolean).join('\n'), url: okUrl(b.url) });
-  if (T.start && (lv || al)) for (let n = 1; n <= T.days; n++) { const s = X.sched(n); for (const r of s.rows) { const p = r.it.p, nm = p?.ko || r.it.i?.note || r.it.bk?.name || '쉬는 시간'; if (lv && r.it.fix != null && r.mv > 0) E.push({ uid: 'l-' + r.id, date: s.date, min: r.leave, end: r.leave + 5, title: `나갈 시간 → ${nm}`, note: `${C.m2(r.start)} 까지 · 어림 ${C.dur(r.mv)}`, alarms: [10] }); if (al && !(bk && r.it.bk)) E.push({ uid: 's-' + r.id, date: s.date, min: r.start, end: r.end, title: nm, place: p?.ja || '' }); } }
+  if (T.start && (lv || al)) for (let n = 1; n <= T.days; n++) { const s = X.sched(n); for (const r of s.rows) { const p = r.it.p, nm = p?.ko || r.it.i?.note || r.it.bk?.title || '쉬는 시간'; if (lv && r.it.fix != null && r.mv > 0) E.push({ uid: 'l-' + r.id, date: s.date, min: r.leave, end: r.leave + 5, title: `나갈 시간 → ${nm}`, note: `${C.m2(r.start)} 까지 · 어림 ${C.dur(r.mv)}`, alarms: [10] }); if (al && !(bk && r.it.bk)) E.push({ uid: 's-' + r.id, date: s.date, min: r.start, end: r.end, title: nm, place: p?.ja || '' }); } }
   return E;
 }
 /* 달력 파일은 서비스워커가 진짜 주소로 내주게 함 (아이폰 사파리가 “캘린더에 추가” 화면을 바로 띄우게) */
