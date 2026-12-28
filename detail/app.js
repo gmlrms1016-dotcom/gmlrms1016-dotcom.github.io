@@ -566,6 +566,10 @@ ${field('size.title', '표 제목', { ph: '예) SIZE - ONE SIZE' })}${field('siz
     const was = clone(A.shop); if (s.gift && was.gift) s.gift.photo = was.gift.photo; A.shop = { ...was, ...s, by: {} }; try { await S.setShop(A.shop); S.persist(); toast('넣었어요. 새 상품을 만들면 채워져 있어요.', '되돌리기', () => { A.shop = was; S.setShop(was); toast('되돌렸어요'); }); } catch (e) { A.shop = was; ask('저장하지 못했어요', '<p>저장 공간을 확인한 뒤 링크를 다시 열어 주세요.</p>', [['ok', '알겠어요', 'main']]); }
   }
   addEventListener('popstate', route); addEventListener('hashchange', route);
+  // 자판이 뜬 뒤에도 적는 칸이 자판 뒤에 숨어 있으면 보이는 곳으로 (사파리가 글자를 칠 때까지 안 올려 줄 때가 있음)
+  const VV = window.visualViewport; let seeT = 0;
+  function seeField() { clearTimeout(seeT); seeT = setTimeout(() => { const f = document.activeElement; if (!VV || !f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || VV.height > innerHeight * .8) return; const r = f.getBoundingClientRect(), top = VV.offsetTop, h = Math.min(r.height, VV.height * .5); if (r.top < top + 60 || r.top + h > top + VV.height - 70) scrollBy(0, r.top + h / 2 - top - VV.height * .5); }, 300); }
+  if (VV) VV.addEventListener('resize', seeField); if (touchy()) main.addEventListener('focusin', seeField);
   addEventListener('focusin', e => { if (!document.body.classList.contains('is-edit') || wide()) return; document.body.classList.toggle('typing', /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'color'); }); addEventListener('focusout', () => document.body.classList.remove('typing'));   // 폰에서 자판이 올라오면 아래 단추 줄을 숨김
 
   (async () => {
