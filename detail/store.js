@@ -127,6 +127,12 @@
     const im = new Image(), u = URL.createObjectURL(blob); im.decoding = 'async'; im.src = u;
     try { await DetailEngine.opened(im); if (!im.naturalWidth || !im.naturalHeight) throw 0; return { im, close: () => { im.removeAttribute('src'); URL.revokeObjectURL(u); } }; } catch (e) { URL.revokeObjectURL(u); return null; }
   }
+  async function half(file) { // 받다가 끊긴 파일인지 = 끝 표시가 없음 (이런 사진도 열리기는 해서 아래쪽이 빈 채로 들어감)
+    const b = new Uint8Array(await file.arrayBuffer()), n = b.length, v = new DataView(b.buffer), tag = i => String.fromCharCode(...b.subarray(i, i + 4));
+    if (b[0] === 0xff && b[1] === 0xd8) { for (let i = 2; i + 4 <= n;) { if (b[i] !== 0xff) return false; const m = b[i + 1]; if (m === 0xff) { i++; continue; } if (m === 0xd9) return false; if (m === 0xda) { for (let j = n - 2; j > i; j--) if (b[j] === 0xff && b[j + 1] === 0xd9) return false; return true; } i += 2 + v.getUint16(i + 2); } return true; }
+    if (tag(0) === '\x89PNG') { for (let i = 8; i + 8 <= n; i += 12 + v.getUint32(i)) if (tag(i + 4) === 'IEND') return false; return true; }
+    return tag(0) === 'RIFF' && tag(8) === 'WEBP' && v.getUint32(4, true) + 8 > n + 1;
+  }
   const toJpeg = (cv, q) => new Promise((ok, no) => cv.toBlob(b => { cv.width = cv.height = 0; b ? ok(b) : no(fail('MemoryError', '그림을 만들 메모리가 모자람')); }, 'image/jpeg', q));
   function draw(im, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { alpha: false }); if (!x) throw fail('MemoryError', '그림판을 못 만듦'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h); return c; }   // 투명한 곳은 흰색
   // 파일 하나 → 가로 1720 이하로 줄여 저장 → {id, w, h}. 이미 작은 JPG 는 화질이 안 떨어지게 그대로 둠
@@ -138,7 +144,7 @@
       const big = jpg && k === 1 && file.size < 4e6 ? file : await toJpeg(draw(o.im, w, h), .93), t = Math.min(1, 320 / w, 640 / h), small = await toJpeg(draw(o.im, Math.max(1, Math.round(w * t)), Math.max(1, Math.round(h * t))), .82);
       const id = wantId || uid(), at = Date.now(), a = await big.arrayBuffer(), b = await small.arrayBuffer();
       await tx(['photos', 'small'], 'readwrite', async x => { await x.photos.put(id, { at, type: 'image/jpeg', buf: a }); await x.small.put(id, { at, type: 'image/jpeg', buf: b }); });
-      return { id, w, h };
+      return { id, w, h, cut: await half(file).catch(() => false) };
     } finally { o.close(); }
   };
   const blobOf = r => r && r.buf ? new Blob([r.buf], { type: 'image/jpeg' }) : null;
