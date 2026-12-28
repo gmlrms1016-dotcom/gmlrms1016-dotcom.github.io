@@ -581,14 +581,18 @@ ${field('size.title', '표 제목', { ph: '예) SIZE - ONE SIZE' })}${field('siz
   }
   addEventListener('popstate', route); addEventListener('hashchange', route);
   // 자판이 뜬 뒤에도 적는 칸이 자판 뒤에 숨어 있으면 보이는 곳으로 (사파리가 글자를 칠 때까지 안 올려 줄 때가 있음)
-  const VV = window.visualViewport; let seeT = 0, born = 0, tapF = null, tapY = 0;   // 칸을 누른 지 1.5초 안에만 따라가고 손으로 넘기면 그만둠 (자판을 내리거나 확대할 때 화면이 튀지 않게)
-  function seeField() { clearTimeout(seeT); if (Date.now() - born > 1500) return; seeT = setTimeout(() => {
+  // 칸을 누른 뒤 4초 동안, 화면이 멈췄는데 칸이 자판 뒤에 있으면 올림 (자판이 늦게 뜨거나 사파리가 화면을 따로 넘겨도 맞음) · 손으로 넘기거나 적기 시작하면 그만둠
+  const VV = window.visualViewport; let seeT = 0, until = 0, seen = '', tapF = null, tapY = 0;
+  function seeField() { clearTimeout(seeT); if (Date.now() < until) seeT = setTimeout(() => { const now = [VV ? VV.height : 0, VV ? VV.offsetTop : 0, scrollY].map(Math.round).join(); if (now === seen) putField(); seen = now; seeField(); }, 160); }
+  function putField() {
     const f = document.activeElement, H = document.documentElement.clientHeight, up = !!VV && VV.height < H * .85; if (!f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || /^(checkbox|radio|color|file)$/.test(f.type) || !up && wide()) return;
     const r = f.getBoundingClientRect(), a = Math.max(up ? VV.offsetTop : 0, $('#stick').getBoundingClientRect().bottom) + 10, b = up ? VV.offsetTop + VV.height - (VV.height < 250 ? 10 : 60) : innerWidth < 600 ? H * .5 : H - 60, big = r.height > b - a; if (big && (tapF !== f || b - a < 28)) return;   // 높이를 안 알려 주는 폰이면 자판이 아래 절반을 가린다고 봄
     const h = big ? 28 : r.height, t = big ? r.top + Math.max(0, Math.min(tapY - 14, r.height - 28)) : r.top; if (t < a || t + h > b) scrollBy(0, t + h / 2 - (a + b) / 2);   // 보이는 자리보다 긴 칸은 누른 줄만 맞춤
-  }, 350); }
-  if (VV) VV.addEventListener('resize', seeField);
-  if (touchy()) { main.addEventListener('focusin', () => { born = Date.now(); seeField(); }); main.addEventListener('pointerdown', e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; born = Date.now(); tapF = e.target; tapY = e.clientY - tapF.getBoundingClientRect().top; }, true); addEventListener('touchmove', () => { born = 0; clearTimeout(seeT); }, { passive: true }); }
+  }
+  if (touchy()) {
+    const go4 = () => { until = Date.now() + 4000; seen = ''; seeField(); }; main.addEventListener('focusin', go4); main.addEventListener('pointerdown', e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; tapF = e.target; tapY = e.clientY - tapF.getBoundingClientRect().top; go4(); }, true);
+    for (const t of ['touchmove', 'wheel', 'input']) addEventListener(t, () => { until = 0; clearTimeout(seeT); }, { passive: true });
+  }
   addEventListener('focusin', e => { if (!document.body.classList.contains('is-edit') || wide()) return; document.body.classList.toggle('typing', /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'color'); }); addEventListener('focusout', () => document.body.classList.remove('typing'));   // 폰에서 자판이 올라오면 아래 단추 줄을 숨김
 
   (async () => {
