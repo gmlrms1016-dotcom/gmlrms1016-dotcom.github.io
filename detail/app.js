@@ -568,7 +568,10 @@ ${field('size.title', '표 제목', { ph: '예) SIZE - ONE SIZE' })}${field('siz
   addEventListener('popstate', route); addEventListener('hashchange', route);
   // 자판이 뜬 뒤에도 적는 칸이 자판 뒤에 숨어 있으면 보이는 곳으로 (사파리가 글자를 칠 때까지 안 올려 줄 때가 있음)
   const VV = window.visualViewport; let seeT = 0;
-  function seeField() { clearTimeout(seeT); seeT = setTimeout(() => { const f = document.activeElement; if (!VV || !f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || VV.height > innerHeight * .8) return; const r = f.getBoundingClientRect(), top = VV.offsetTop, h = Math.min(r.height, VV.height * .5); if (r.top < top + 60 || r.top + h > top + VV.height - 70) scrollBy(0, r.top + h / 2 - top - VV.height * .5); }, 300); }
+  function seeField() { clearTimeout(seeT); seeT = setTimeout(() => {
+    const f = document.activeElement, H = document.documentElement.clientHeight, up = !!VV && VV.height < H * .85; if (!f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || /^(checkbox|radio|color|file)$/.test(f.type) || !up && wide()) return;
+    const r = f.getBoundingClientRect(), a = (up ? VV.offsetTop : 0) + $('#stick').offsetHeight + 10, b = up ? VV.offsetTop + VV.height - 60 : H * .5, h = Math.min(r.height, b - a); if (r.top < a || r.top + h > b) scrollBy(0, r.top + h / 2 - (a + b) / 2);   // 높이를 안 알려 주면 자판이 아래 절반을 가린다고 봄
+  }, 350); }
   if (VV) VV.addEventListener('resize', seeField); if (touchy()) main.addEventListener('focusin', seeField);
   addEventListener('focusin', e => { if (!document.body.classList.contains('is-edit') || wide()) return; document.body.classList.toggle('typing', /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'color'); }); addEventListener('focusout', () => document.body.classList.remove('typing'));   // 폰에서 자판이 올라오면 아래 단추 줄을 숨김
 
