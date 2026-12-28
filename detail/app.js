@@ -13,7 +13,7 @@
   const A = { doc: null, step: 1, tab: 'write', docs: [], shop: { by: {} }, state: 'saved', past: [], next: [], cur: null, made: null, busy: null, adding: null };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const josa = (w, a, b) => { const m = /[가-힣](?=[^가-힣]*$)/.exec(w), n = m ? (m[0].charCodeAt(0) - 44032) % 28 : 0; return w + (n && !(a === '으로' && n === 8) ? a : b); };   // 받침이 있으면 a
-  const zz = ms => new Promise(r => setTimeout(r, ms)), clone = v => JSON.parse(JSON.stringify(v)), touchy = () => matchMedia('(pointer: coarse)').matches, wide = () => matchMedia('(min-width: 960px)').matches;
+  const zz = ms => new Promise(r => setTimeout(r, ms)), clone = v => JSON.parse(JSON.stringify(v)), touchy = () => matchMedia('(pointer: coarse)').matches, wide = () => matchMedia('(min-width: 960px)').matches, ios = !!window.CSS && CSS.supports('-webkit-touch-callout', 'none');
   const top = $('#top'), main = $('#main'), view = $('#view'), tabs = $('#tabs');
 
   /* ══ 아이콘 ══ 24칸 · 선 1.5 · 큰 면 16% · 강조 45% (한 가지 색) */
@@ -493,7 +493,7 @@ ${field('size.title', '표 제목', { ph: '예) SIZE - ONE SIZE' })}${field('siz
   }
   main.addEventListener('focusin', e => { const f = numCell(e.target); if (f) { lastCell = f.dataset.f; tildeAt(null); tildeSoon(); } });   // 적어 둔 칸을 두 번 눌러 고를 때 「~」가 눌리지 않게 조금 뒤에
   main.addEventListener('input', e => { const f = numCell(e.target); if (f) tildeAt(f); });
-  main.addEventListener('focusout', e => { if (numCell(e.target)) setTimeout(() => { if (!numCell(document.activeElement)) tildeAt(null); }, 250); }); main.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('tbl')) tildeAt(numCell(document.activeElement)); }, true);
+  main.addEventListener('focusout', e => { if (numCell(e.target)) setTimeout(() => { if (!numCell(document.activeElement)) tildeAt(null); }, 250); }); main.addEventListener('scroll', e => { if (!e.target.classList || !e.target.classList.contains('tbl')) return; if (ios) e.target.style.setProperty('--sx', Math.max(0, e.target.scrollLeft - 5) + 'px'); tildeAt(numCell(document.activeElement)); }, true);   // 5 = 표의 칸 사이
   main.addEventListener('mousedown', e => { if (e.target.closest('[data-do=tilde]')) e.preventDefault(); });   // 적던 칸에서 안 빠져나가서 자판이 그대로 있음
   const DO = {
     close: (b, h) => h && h.close(), undo, redo, step: b => { hushKeyboard(); go(b.dataset.n); if (!wide() && A.tab === 'view') setTab('write'); }, tab: b => setTab(b.dataset.v), toHome: () => leave(),
@@ -581,19 +581,21 @@ ${field('size.title', '표 제목', { ph: '예) SIZE - ONE SIZE' })}${field('siz
   }
   addEventListener('popstate', route); addEventListener('hashchange', route);
   // 자판이 뜬 뒤에도 적는 칸이 자판 뒤에 숨어 있으면 보이는 곳으로 (사파리가 글자를 칠 때까지 안 올려 줄 때가 있음)
-  // 칸을 누른 뒤 4초 동안, 화면이 멈췄는데 칸이 자판 뒤에 있으면 올림 (자판이 늦게 뜨거나 사파리가 화면을 따로 넘겨도 맞음) · 손으로 넘기거나 적기 시작하면 그만둠
-  const VV = window.visualViewport; let seeT = 0, until = 0, seen = '', tapF = null, tapY = 0;
-  function seeField() { clearTimeout(seeT); if (Date.now() < until) seeT = setTimeout(() => { const now = [VV ? VV.height : 0, VV ? VV.offsetTop : 0, scrollY].map(Math.round).join(); if (now === seen) putField(); seen = now; seeField(); }, 160); }
+  // 칸을 누른 뒤 4초 동안, 화면이 0.3초 넘게 가만히 있는데(사파리는 자판이 움직이기 시작할 때와 다 올라온 뒤, 두 번 알려 줌) 칸이 가려져 있으면 올림 · 한 번 누를 때 세 번까지만 · 손으로 넘기거나 적기 시작하면 그만둠
+  const VV = window.visualViewport, root = document.documentElement; let seeT = 0, born = 0, left = 0, calm = 0, seen = '', tapF = null, tapY = 0;
+  const kbUp = () => !!VV && VV.height < root.clientHeight * .85, land = () => document.body.classList.remove('lift');   // lift = 자판이 올라오는 동안만 표의 왼쪽 이름 칸 고정을 풂(아이폰). 계속 풀어 두면 표가 옆으로 안 밀림
+  function seeField() { clearTimeout(seeT); if (!left || Date.now() - born > 4000) land(); else seeT = setTimeout(() => { const now = [VV ? VV.height : 0, VV ? VV.pageTop : 0, scrollY, root.clientHeight].map(Math.round).join(); calm = now === seen ? calm + 1 : 0; seen = now; if (calm > 1) { if (putField()) left--; else if (kbUp()) land(); } seeField(); }, 160); }
   function putField() {
-    const f = document.activeElement, H = document.documentElement.clientHeight, up = !!VV && VV.height < H * .85; if (!f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || /^(checkbox|radio|color|file)$/.test(f.type) || !up && wide()) return;
-    const r = f.getBoundingClientRect(), a = Math.max(up ? VV.offsetTop : 0, $('#stick').getBoundingClientRect().bottom) + 10, b = up ? VV.offsetTop + VV.height - (VV.height < 250 ? 10 : 60) : innerWidth < 600 ? H * .5 : H - 60, big = r.height > b - a; if (big && (tapF !== f || b - a < 28)) return;   // 높이를 안 알려 주는 폰이면 자판이 아래 절반을 가린다고 봄
-    const h = big ? 28 : r.height, t = big ? r.top + Math.max(0, Math.min(tapY - 14, r.height - 28)) : r.top; if (t < a || t + h > b) scrollBy(0, t + h / 2 - (a + b) / 2);   // 보이는 자리보다 긴 칸은 누른 줄만 맞춤
+    const f = document.activeElement, H = root.clientHeight, up = kbUp(); if (!f || !main.contains(f) || !/^(INPUT|TEXTAREA)$/.test(f.tagName) || /^(checkbox|radio|color|file)$/.test(f.type) || !up && (ios || wide() || Date.now() - born < 1300)) return false;   // 자판이 뜨기 전에 먼저 올리면 사파리가 올리는 것과 겹쳐 지나쳐 버림
+    const r = f.getBoundingClientRect(), v = up ? VV.pageTop + root.getBoundingClientRect().top : 0;   // v = 보이는 자리의 맨 위. 크롬은 칸 자리를 큰 화면 기준으로, 사파리는 지금 보이는 화면 기준으로 알려 줘서 offsetTop 을 쓰면 사파리에서 어긋남
+    const a = Math.max(v, $('#stick').getBoundingClientRect().bottom) + 10, b = up ? v + VV.height - (VV.height < 250 ? 10 : 60) : innerWidth < 600 ? H * .5 : H - 60, big = r.height > b - a; if (big && (tapF !== f || b - a < 28)) return false;   // 높이를 안 알려 주는 폰이면 자판이 아래 절반을 가린다고 봄
+    const h = big ? 28 : r.height, t = big ? r.top + Math.max(0, Math.min(tapY - 14, r.height - 28)) : r.top; if (t >= a && t + h <= b) return false; scrollBy(0, t + h / 2 - (a + b) / 2); return true;   // 보이는 자리보다 긴 칸은 누른 줄만 맞춤
   }
   if (touchy()) {
-    const go4 = () => { until = Date.now() + 4000; seen = ''; seeField(); }; main.addEventListener('focusin', go4); main.addEventListener('pointerdown', e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; tapF = e.target; tapY = e.clientY - tapF.getBoundingClientRect().top; go4(); }, true);
-    for (const t of ['touchmove', 'wheel', 'input']) addEventListener(t, () => { until = 0; clearTimeout(seeT); }, { passive: true });
+    const go4 = e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.type === 'pointerdown') { tapF = e.target; tapY = e.clientY - tapF.getBoundingClientRect().top; } born = Date.now(); left = 3; calm = 0; seen = ''; if (ios) document.body.classList.add('lift'); seeField(); }; main.addEventListener('focusin', go4); main.addEventListener('pointerdown', go4, true);
+    for (const t of ['touchmove', 'wheel', 'input']) addEventListener(t, () => { left = 0; clearTimeout(seeT); land(); }, { passive: true });
   }
-  addEventListener('focusin', e => { if (!document.body.classList.contains('is-edit') || wide()) return; document.body.classList.toggle('typing', /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'color'); }); addEventListener('focusout', () => document.body.classList.remove('typing'));   // 폰에서 자판이 올라오면 아래 단추 줄을 숨김
+  addEventListener('focusin', e => { if (!document.body.classList.contains('is-edit') || wide()) return; document.body.classList.toggle('typing', /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'color'); }); addEventListener('focusout', () => document.body.classList.remove('typing', 'lift'));   // 폰에서 자판이 올라오면 아래 단추 줄을 숨김
 
   (async () => {
     await S.start(); bars(); let back = []; try { back = await S.recover(); A.shop = await S.shop(); for (const d of await S.docs()) if (d.deleted && Date.now() - d.deleted > 30 * 864e5) await S.purge(d.id); } catch (e) { if (S.full(e)) A.full = 'full'; }
