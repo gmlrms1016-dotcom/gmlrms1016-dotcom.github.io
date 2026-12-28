@@ -165,17 +165,18 @@
     };
     const secTitle = s => { center(t.sec, s, W / 2, y); y += met(t.sec).lh + 24; rect(410, y, 40, 1, t.bar); y += 1 + 84; };
     const ghost = (a, s) => a.length || !guide ? a : [s];
+    const faint = (on, fn) => { const n = ops.length, r = fn(); if (on) for (let i = n; i < ops.length; i++) ops[i].dim = 1; return r; };   // 아직 안 적은 자리의 안내 글은 연하게 (미리보기에서만)
 
     // 첫 화면
     {
       const top = y, st = doc.tagCaps ? t.tagCaps : t.tag, at = ops.length; y += 118; rect(W / 2 - .5, y, 1, 66, t.gold); y += 66 + 42;
       const tag = wrapAll(st, lines(doc.tag), 720), name = balance(t.name, ghost(lines(doc.name), '상품 이름'), 720), intro = wrapAll(t.intro, ghost(lines(doc.intro), '소개 글'), 720);
       if (tag.length) { y += para(st, tag, W / 2, y); if (name.length) y += 22; }
-      y += para(t.name, name, W / 2, y);
+      y += faint(!lines(doc.name).length, () => para(t.name, name, W / 2, y));
       if (intro.length) {
         y += 46;
         if (t.diamond) { const x = W / 2 - 75.5; rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(410, y, 40, 1, t.ink); y += 1; }
-        y += 42; y += para(t.intro, intro, W / 2, y);
+        y += 42; y += faint(!lines(doc.intro).length, () => para(t.intro, intro, W / 2, y));
       }
       y += 124; const back = ops.splice(at); rect(0, top, W, y - top, t.bg2); frame(26, top + 26, W - 52, y - top - 52, t.heroFrame); ops.push(...back);
       block('hero', top, y - top); prev = 'hero';
@@ -186,7 +187,7 @@
       f = obj(f); const top = y;
       if (f.t === 'color') {
         const s = str(f.name) || (guide ? 'COLOR' : ''); if (!s) return; const st = fit(t.chapter, s, 600), w = width(st, s), m = met(st); cut(y); y += prev === 'text' ? 120 : 124;
-        if (dot(f.hex)) { chip(421, y, 18, f.hex); y += 48; } const x = W / 2 - w / 2 - 96, by = y + (m.lh - 1) / 2; rect(x, by, 72, 1, t.line); text(st, s, x + 96, y); rect(x + 96 + w + 24, by, 72, 1, t.line); y += m.lh + 62;
+        if (dot(f.hex)) { chip(421, y, 18, f.hex); y += 48; } const x = W / 2 - w / 2 - 96, by = y + (m.lh - 1) / 2; rect(x, by, 72, 1, t.line); faint(!str(f.name), () => text(st, s, x + 96, y)); rect(x + 96 + w + 24, by, 72, 1, t.line); y += m.lh + 62;
         block('color', top, y - top, i); prev = 'color';
       } else if (f.t === 'photos') {
         const ids = arr(f.ids).map((id, j) => [id, j]).filter(x => has(x[0])); if (!ids.length && guide) ids.push([null, 0]);
@@ -196,10 +197,10 @@
         });
         if (ids.length) prev = 'photos';
       } else if (f.t === 'text') {
-        const ps = ghost(arr(f.paras).map(lines).filter(a => a.length), ['설명 글']).map(a => wrapAll(t.note, a, 640)); if (!ps.length) return; cut(y); y += 118;
+        const own = arr(f.paras).map(lines).filter(a => a.length), ps = ghost(own, ['설명 글']).map(a => wrapAll(t.note, a, 640)); if (!ps.length) return; cut(y); y += 118;
         const lh = met(t.note).lh, h = 74 + 70 + ps.reduce((n, a) => n + a.length * lh, 0) + 32 * (ps.length - 1);
         rect(70, y, 720, h, t.bg2); frame(82, y + 12, 696, h - 24, t.cardFrame); rect(W / 2, y - 34, 1, 68, t.gold);
-        let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += para(t.note, a, W / 2, yy); }); y += h + 30;
+        let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += faint(!own.length, () => para(t.note, a, W / 2, yy)); }); y += h + 30;
         block('text', top, y - top, i); prev = 'text';
       }
     });
@@ -250,12 +251,12 @@
       if (fab.length || size) {
         const top = y; cut(y); y += 160; secTitle(fab.length ? 'FABRIC INFO' : 'SIZE'); const fy = y;
         if (fab.length) {
-          rect(70, y, 720, 1, t.ink); y += 1;
-          for (let r = 0; r < fab.length; r += 3) {
-            const row = fab.slice(r, r + 3).map(([k, v]) => [wrapAll(t.fabK, k ? [k] : [], 216), wrapAll(t.fabV, [v], 216)]), h = Math.max(...row.map(([k, v]) => 32 + k.length * met(t.fabK).lh + 11 + v.length * met(t.fabV).lh + 30)) + 1;
-            for (let c = 0; c < 3; c++) {
-              const x = 70 + c * 240, cx = x + 120 - (c < 2 ? .5 : 0); if (row[c]) { const kh = para(t.fabK, row[c][0], cx, y + 32); para(t.fabV, row[c][1], cx, y + 32 + kh + 11); }
-              if (row[c]) { rect(x, y + h - 1, 240, 1, t.line); if (c < 2) rect(x + 239, y, 1, h - 1, t.line); }
+          rect(70, y, 720, 1, t.ink); y += 1; const cols = fab.length === 1 ? 1 : fab.length === 2 || fab.length === 4 ? 2 : 3, cw = 720 / cols;   // 한 칸만 덜렁 남지 않게 (넷이면 둘씩)
+          for (let r = 0; r < fab.length; r += cols) {
+            const row = fab.slice(r, r + cols).map(([k, v]) => [wrapAll(t.fabK, k ? [k] : [], cw - 24), wrapAll(t.fabV, [v], cw - 24)]), h = Math.max(...row.map(([k, v]) => 32 + k.length * met(t.fabK).lh + 11 + v.length * met(t.fabV).lh + 30)) + 1;
+            for (let c = 0; c < cols; c++) {
+              const x = 70 + c * cw, cx = x + cw / 2 - (c < cols - 1 ? .5 : 0); if (row[c]) { const kh = para(t.fabK, row[c][0], cx, y + 32); para(t.fabV, row[c][1], cx, y + 32 + kh + 11); }
+              rect(x, y + h - 1, cw, 1, t.line); if (row[c] && c < cols - 1) rect(x + cw - 1, y, 1, h - 1, t.line);   // 빈칸도 아래 선은 끝까지
             }
             y += h;
           }
@@ -353,9 +354,9 @@
       if (q.k === 'rect') { ctx.fillStyle = q.c; ctx.fillRect(...box(q)); }
       else if (q.k === 'frame') { const [x, y, w, h] = box(q), l = Math.max(1, R(s)); ctx.fillStyle = q.c; ctx.fillRect(x, y, w, l); ctx.fillRect(x, y + h - l, w, l); ctx.fillRect(x, y + l, l, h - 2 * l); ctx.fillRect(x + w - l, y + l, l, h - 2 * l); }
       else if (q.k === 'text') {
-        ctx.setTransform(s, 0, 0, s, 0, -top); ctx.font = fontOf(q.st); ctx.fillStyle = q.st.c;
+        ctx.setTransform(s, 0, 0, s, 0, -top); ctx.font = fontOf(q.st); ctx.fillStyle = q.st.c; if (q.dim) ctx.globalAlpha = .34;
         if (q.st.ls) { const r = spread(q.st, q.s); r.g.forEach((c, i) => { if (c !== ' ') ctx.fillText(c, q.x + r.xs[i], q.y); }); } else ctx.fillText(q.s, q.x, q.y);
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
       } else if (q.k === 'img') {
         const [x, y, w, h] = box(q), im = pool && pool.now(q.id); if (q.blend) ctx.globalCompositeOperation = q.blend;
         if (im) ctx.drawImage(im, x, y, w, h); else { ctx.fillStyle = 'rgba(0,0,0,.05)'; ctx.fillRect(x, y, w, h); } ctx.globalCompositeOperation = 'source-over';
@@ -397,10 +398,15 @@
     drop(id) { const e = this.map.get(id); this.map.delete(id); this.bad.delete(id); if (e && e.close) e.close(); }
     clear() { for (const id of [...this.map.keys()]) this.drop(id); }
   }
+  // 사진이 열릴 때까지 기다림. 크롬은 창이 가려지면 decode() 가 끝나지 않을 때가 있어서, 다 읽힌 뒤 잠깐만 기다리고 넘어감 (그릴 때 알아서 풀림)
+  const opened = im => new Promise((ok, no) => {
+    im.decode().then(ok, no); const go = () => setTimeout(() => im.naturalWidth ? ok() : no(Error('못 여는 사진')), document.hidden ? 400 : 2500);
+    if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go, { once: true });
+  });
   async function decode(v) {
     if (!v) return null; if (typeof v !== 'string' && !(v instanceof Blob)) return { im: v };
     const im = new Image(), u = typeof v === 'string' ? v : URL.createObjectURL(v); im.decoding = 'async'; im.src = u;
-    try { await im.decode(); } catch (e) { if (u !== v) URL.revokeObjectURL(u); throw e; }
+    try { await opened(im); } catch (e) { if (u !== v) URL.revokeObjectURL(u); throw e; }
     return { im, close: () => { im.removeAttribute('src'); if (u !== v) URL.revokeObjectURL(u); } };
   }
 
@@ -431,5 +437,5 @@
   }
   async function prepare(doc, o) { let L = layout(doc, o); const f = await loadFonts(L); if (f.fresh) L = layout(doc, o); L.fonts = { ok: f.ok, missing: f.missing }; return L; }
 
-  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, hidden, lines, str };
+  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, opened, hidden, lines, str };
 })();

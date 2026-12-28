@@ -125,7 +125,7 @@
   const fail = (name, msg) => { const e = new Error(msg); e.name = name; return e; };
   async function openImage(blob) {
     const im = new Image(), u = URL.createObjectURL(blob); im.decoding = 'async'; im.src = u;
-    try { await im.decode(); if (!im.naturalWidth || !im.naturalHeight) throw 0; return { im, close: () => { im.removeAttribute('src'); URL.revokeObjectURL(u); } }; } catch (e) { URL.revokeObjectURL(u); return null; }
+    try { await DetailEngine.opened(im); if (!im.naturalWidth || !im.naturalHeight) throw 0; return { im, close: () => { im.removeAttribute('src'); URL.revokeObjectURL(u); } }; } catch (e) { URL.revokeObjectURL(u); return null; }
   }
   const toJpeg = (cv, q) => new Promise((ok, no) => cv.toBlob(b => { cv.width = cv.height = 0; b ? ok(b) : no(fail('MemoryError', '그림을 만들 메모리가 모자람')); }, 'image/jpeg', q));
   function draw(im, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { alpha: false }); if (!x) throw fail('MemoryError', '그림판을 못 만듦'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h); return c; }   // 투명한 곳은 흰색
