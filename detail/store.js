@@ -11,6 +11,8 @@
  *   doc.size.kind = 옷 종류
  *   doc.ko = 한글 이름 (파일 이름에만 씀) · doc.best = 대표로 고른 사진 id (고른 순서 · 4장까지)
  *   doc.detail[] 의 desc = 한글 설명 줄들 · side = 'left'|'right' (글이 사진 옆) · 없으면 pos 대로
+ *   doc.photos[id].crop = {cx, cy, w, h, r}   자른 자리. 사진 가로를 1 로 본 값(가운데 · 폭 · 높이) + 돌린 각도. 원본은 안 건드리고 그릴 때만 씀 → 비율이 바뀔 수가 없음
+ *   doc.photos[id].big = 자를 때 쓰려고 따로 크게 둔 사진의 가로 (meta 의 big:<알맹이 id> · 옛 판이 안 지우는 자리)
  *
  * 자료에 새 칸을 더할 때: S.norm 에 넣고 SHAPE 를 하나 올림. 옛 판이 열린 창은 모르는 칸을 지우고 저장하므로,
  *   저장할 때마다 meta 의 plus:<상품 id> 에 한 벌 더 두고(n = SHAPE), 읽을 때 n 이 낮거나 없으면(옛 판이 적은 것) 빠진 칸만 거기서 되살림.
@@ -22,7 +24,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 2, PLUS = 'plus:';
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 3, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -72,8 +74,15 @@
     model: m => { m = obj(m); return { on: m.on === true, rows: pairs(m.rows) }; },
     notice: n => { n = obj(n); return { on: n.on === true, items: arr(n.items, 40).map(i => ({ title: str(obj(i).title, 200), lines: lines(obj(i).lines) })) }; }
   };
+  // 자른 자리를 사진 안으로 맞춤 (돌려도 네 귀가 밖으로 안 나감 · 크면 줄이고, 벗어나면 옮김)
+  S.fitCrop = (p, c) => {
+    c = obj(c); const H = p.h / p.w, n = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d; let w = Math.max(.01, Math.min(20, n(c.w, 1))), h = Math.max(.01, Math.min(20 * H, n(c.h, H))), r = n(c.r, 0) % 360; if (r > 180) r -= 360; if (r <= -180) r += 360;
+    const a = r * Math.PI / 180, C = Math.abs(Math.cos(a)), N = Math.abs(Math.sin(a)), k0 = Math.min(1 / (w * C + h * N), H / (w * N + h * C)), k = k0 > 1 - 3e-6 ? 1 : k0; w *= k; h *= k; const x = (w * C + h * N) / 2, y = (w * N + h * C) / 2, f = v => Math.round(v * 1e6) / 1e6;
+    const o = { cx: f(Math.max(x, Math.min(1 - x, n(c.cx, .5)))), cy: f(Math.max(y, Math.min(H - y, n(c.cy, H / 2)))), w: f(w), h: f(h), r: f(r) }; for (const q in o) if (Math.abs(o[q] - c[q]) < 4e-6) o[q] = f(+c[q]); return o;   // 이미 맞는 값은 다시 맞춰도 그대로
+  };
+  S.dim = p => p.crop ? { w: Math.max(1, Math.round(p.crop.w * (p.big || p.w))), h: Math.max(1, Math.round(p.crop.h * (p.big || p.w))) } : { w: p.w, h: p.h };   // 자른 뒤의 크기 (픽셀)
   function photoMap(v) {
-    const P = {}; for (const [id, p] of Object.entries(obj(v)).slice(0, 1000)) { const w = +obj(p).w, h = +obj(p).h, width = +obj(p).width; if (!okId(id) || !(w > 0 && h > 0 && w < 1e5 && h < 1e5)) continue; P[id] = { w, h, width: width >= 80 && width <= 860 ? width : 860 }; if (okId(p.file) && p.file !== id) P[id].file = p.file; } return P;
+    const P = {}; for (const [id, p] of Object.entries(obj(v)).slice(0, 1000)) { const w = +obj(p).w, h = +obj(p).h, width = +obj(p).width; if (!okId(id) || !(w > 0 && h > 0 && w < 1e5 && h < 1e5)) continue; P[id] = { w, h, width: width >= 80 && width <= 860 ? width : 860 }; if (okId(p.file) && p.file !== id) P[id].file = p.file; if (+p.big > w && +p.big < 1e5) P[id].big = +p.big; if (p.crop && typeof p.crop === 'object') P[id].crop = S.fitCrop(P[id], p.crop); } return P;
   }
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
@@ -155,13 +164,25 @@
     try {
       const W = o.im.naturalWidth, H = o.im.naturalHeight, k = Math.min(1, WIDE / W, Math.sqrt(16e6 / (W * H)), 16000 / H), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
       const big = jpg && k === 1 && file.size < 4e6 ? file : await toJpeg(draw(o.im, w, h), .93), t = Math.min(1, 320 / w, 640 / h), small = await toJpeg(draw(o.im, Math.max(1, Math.round(w * t)), Math.max(1, Math.round(h * t))), .82);
-      const id = wantId || uid(), at = Date.now(), a = await big.arrayBuffer(), b = await small.arrayBuffer();
+      const kb = Math.min(1, BIGW / W, Math.sqrt(16e6 / (W * H)), 16000 / H), id = wantId || uid(), at = Date.now(), a = await big.arrayBuffer(), b = await small.arrayBuffer(); let wide = 0;
       await tx(['photos', 'small'], 'readwrite', async x => { await x.photos.put(id, { at, type: 'image/jpeg', buf: a }); await x.small.put(id, { at, type: 'image/jpeg', buf: b }); });
-      return { id, w, h, cut: await half(file).catch(() => false) };
+      if (kb > k * 1.15) try { // 잘라서 확대할 때 쓸 큰 사진. 못 넣어도(자리 부족) 보통 사진은 이미 들어가 있음
+        const x = jpg && kb === 1 && file.size < 9e6 ? file : await toJpeg(draw(o.im, Math.round(W * kb), Math.round(H * kb)), .9), buf = await x.arrayBuffer(); await tx(['meta'], 'readwrite', m => m.meta.put(BIG + id, { at, buf })); wide = Math.round(W * kb);
+      } catch (e) { }
+      return { id, w, h, big: wide, cut: await half(file).catch(() => false) };
     } finally { o.close(); }
   };
   const blobOf = r => r && r.buf ? new Blob([r.buf], { type: 'image/jpeg' }) : null;
   S.photo = async id => blobOf(await tx(['photos'], 'readonly', o => o.photos.get(id)));
+  S.big = async id => blobOf(await tx(['meta'], 'readonly', o => o.meta.get(BIG + id)));
+  S.cutPhoto = async (file, p, max) => { // 자른 그림을 새 그림판에 (가로 max 이하). 가로세로를 같은 배율로만 그림
+    const b = await S.big(file).catch(() => null) || await S.photo(file); if (!b) return null; const o = await openImage(b); if (!o) return null;
+    try {
+      const c = p.crop, W = o.im.naturalWidth, k = Math.min(1, max / (c.w * W), Math.sqrt(16e6 / (c.w * W * c.h * W)), 16000 / (c.h * W)) * W, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(c.w * k)); cv.height = Math.max(1, Math.round(c.h * k)); cv.own = true;
+      const x = cv.getContext('2d', { alpha: false }); if (!x) throw fail('MemoryError', '그림판을 못 만듦'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; const s = Math.max(cv.width / c.w, cv.height / c.h); x.translate(cv.width / 2, cv.height / 2); x.rotate(c.r * Math.PI / 180); x.scale(s, s); x.drawImage(o.im, -c.cx, -c.cy, 1, o.im.naturalHeight / W); return cv;
+    } finally { o.close(); }
+  };
+  S.cutBlob = async (file, p, max, q) => { const c = await S.cutPhoto(file, p, max); return c ? toJpeg(c, q || .93) : null; };
   S.small = async id => blobOf(await tx(['small'], 'readonly', o => o.small.get(id)));
   S.thumb = async id => blobOf(await tx(['thumbs'], 'readonly', o => o.thumbs.get(id)));
   S.setThumb = async (id, blob) => { const buf = await blob.arrayBuffer(); await tx(['thumbs'], 'readwrite', o => o.thumbs.put(id, { at: Date.now(), buf })); };
@@ -170,14 +191,15 @@
     const keep = new Set(hold || []), shop = await S.shop(); for (const d of await S.docs()) for (const id of now || Date.now() - d.updated > 864e5 ? S.used(d) : Object.keys(d.photos)) keep.add(fileOf(d, id)); if (shop.gift && shop.gift.photo) keep.add(shop.gift.photo.file);
     try { for (const k of Object.keys(localStorage)) if (k.startsWith(DRAFT)) { const d = S.norm(JSON.parse(localStorage.getItem(k)).doc); for (const id of Object.keys(d.photos)) keep.add(fileOf(d, id)); } } catch (e) { }
     let n = 0; const ids = (await tx(['photos'], 'readonly', o => o.photos.keys())).filter(id => !keep.has(id));
-    for (const id of ids) await tx(['photos', 'small'], 'readwrite', async o => { const s = await o.small.get(id); if (now || !s || Date.now() - s.at > 864e5) { await o.photos.del(id); await o.small.del(id); n++; } });
+    for (const id of ids) await tx(['photos', 'small', 'meta'], 'readwrite', async o => { const s = await o.small.get(id); if (now || !s || Date.now() - s.at > 864e5) { await o.photos.del(id); await o.small.del(id); await o.meta.del(BIG + id); n++; } });
+    const left = new Set(await tx(['photos'], 'readonly', o => o.photos.keys())); for (const k of await tx(['meta'], 'readonly', o => o.meta.keys())) if (typeof k === 'string' && k.startsWith(BIG) && !left.has(k.slice(BIG.length))) await tx(['meta'], 'readwrite', o => o.meta.del(k));   // 옛 판이 보통 사진만 치운 것
     return n;
   };
   S.usage = async () => { try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, max: e.quota || 0 }; } catch (e) { return null; } };
   S.persist = async () => { try { return navigator.storage.persisted && (await navigator.storage.persisted()) || navigator.storage.persist && await navigator.storage.persist(); } catch (e) { return false; } };
 
   /* ══ 가게 기본값 ══ {gift:{on, lines, photo:{file, w, h}}, model, notice, by:{칸 이름:상품 id}(그 칸을 처음 배운 상품 · 다음 상품을 만들면 비움)} */
-  S.normShop = v => { v = obj(v); const o = { by: {} }; for (const k of ['gift', 'model', 'notice']) { if (v[k] && typeof v[k] === 'object') o[k] = S.parts[k](v[k]); if (okId(obj(v.by)[k])) o.by[k] = v.by[k]; } const p = obj(obj(v.gift).photo); if (o.gift && okId(p.file) && p.w > 0 && p.h > 0) o.gift.photo = { file: p.file, w: +p.w, h: +p.h }; return o; };
+  S.normShop = v => { v = obj(v); const o = { by: {} }; for (const k of ['gift', 'model', 'notice']) { if (v[k] && typeof v[k] === 'object') o[k] = S.parts[k](v[k]); if (okId(obj(v.by)[k])) o.by[k] = v.by[k]; } const p = obj(obj(v.gift).photo); if (o.gift && okId(p.file) && p.w > 0 && p.h > 0) { o.gift.photo = { file: p.file, w: +p.w, h: +p.h }; if (+p.big > p.w) o.gift.photo.big = +p.big; if (p.crop) o.gift.photo.crop = S.fitCrop(o.gift.photo, p.crop); } return o; };
   S.shop = async () => S.normShop(await tx(['meta'], 'readonly', o => o.meta.get('shop')));
   S.setShop = async v => { await tx(['meta'], 'readwrite', o => o.meta.put('shop', JSON.parse(JSON.stringify(v)))); tell({ kind: 'shop' }); };
   // 가게 전용 링크 #shop=… : z=눌러 담은 글(deflate) · j=그냥 글. base64url
@@ -198,7 +220,7 @@
   S.pack = async (docs, onStep, signal) => {
     const files = [], ids = new Set(), lost = []; docs = docs.map(d => { d = JSON.parse(JSON.stringify(d)); const u = S.used(d); for (const id of Object.keys(d.photos)) if (!u.has(id)) delete d.photos[id]; delete d.deleted; for (const id of Object.keys(d.photos)) ids.add(fileOf(d, id)); return d; });
     files.push({ name: 'detail.json', blob: new Blob([JSON.stringify({ app: 'detail-maker', v: 1, at: Date.now(), docs })], { type: 'application/json' }) }); let n = 0;
-    for (const id of ids) { if (signal && signal.aborted) throw fail('AbortError', '취소'); const b = await S.photo(id); if (b) files.push({ name: 'photos/' + id + '.jpg', blob: b }); else lost.push(id); if (onStep) onStep(++n, ids.size); }
+    for (const id of ids) { if (signal && signal.aborted) throw fail('AbortError', '취소'); const b = await S.photo(id); if (b) files.push({ name: 'photos/' + id + '.jpg', blob: b }); else lost.push(id); if (docs.some(d => Object.keys(d.photos).some(k => d.photos[k].crop && fileOf(d, k) === id))) { const g = await S.big(id); if (g) files.push({ name: 'big/' + id + '.jpg', blob: g }); } if (onStep) onStep(++n, ids.size); }
     return { blob: await window.DetailExport.zip(files), lost: lost.length };
   };
   async function unzip(file) {
@@ -206,7 +228,7 @@
     const count = t.getUint16(e + 10, true), size = t.getUint32(e + 12, true), at = t.getUint32(e + 16, true), c = new DataView(await file.slice(at, at + size).arrayBuffer()), out = new Map(); let p = 0;
     for (let i = 0; i < count && p + 46 <= c.byteLength && c.getUint32(p, true) === 0x02014b50; i++) {
       const how = c.getUint16(p + 10, true), len = c.getUint32(p + 20, true), nl = c.getUint16(p + 28, true), skip = nl + c.getUint16(p + 30, true) + c.getUint16(p + 32, true), off = c.getUint32(p + 42, true), name = new TextDecoder().decode(new Uint8Array(c.buffer, p + 46, nl)); p += 46 + skip;
-      out.set(name.replace(/^.*?(detail\.json|photos\/[^/]+)$/, '$1'), async max => { const h = new DataView(await file.slice(off, off + 30).arrayBuffer()), s = off + 30 + h.getUint16(26, true) + h.getUint16(28, true), b = file.slice(s, s + len); if (how === 0) return b; if (how === 8 && typeof DecompressionStream === 'function') return new Blob([await inflate(b, max)]); throw fail('NotBackup', '풀 수 없는 zip'); });
+      out.set(name.replace(/^.*?(detail\.json|(?:photos|big)\/[^/]+)$/, '$1'), async max => { const h = new DataView(await file.slice(off, off + 30).arrayBuffer()), s = off + 30 + h.getUint16(26, true) + h.getUint16(28, true), b = file.slice(s, s + len); if (how === 0) return b; if (how === 8 && typeof DecompressionStream === 'function') return new Blob([await inflate(b, max)]); throw fail('NotBackup', '풀 수 없는 zip'); });
     }
     return out;
   }
@@ -222,11 +244,12 @@
       const get = zip.get('photos/' + f + '.jpg'); if (get) try {
         const b = await get(6e7), cur = await S.photo(f);
         if (cur && cur.size === b.size) map.set(f, f); else { const r = await S.addPhoto(new Blob([b], { type: 'image/jpeg' }), cur ? undefined : f); map.set(f, r.id); }   // 있던 사진은 절대 덮지 않음
+        const g = zip.get('big/' + f + '.jpg'), to = map.get(f); if (g && !(await S.big(to))) try { const v = await g(6e7), o = await openImage(v); if (o) { o.close(); const buf = await v.arrayBuffer(); await tx(['meta'], 'readwrite', x => x.meta.put(BIG + to, { at: Date.now(), buf })); } } catch (e) { }
       } catch (e) { if (S.full(e)) throw e; bad.push(f); } else bad.push(f); if (onStep) onStep(++n, files.length);
     }
     const d = S.norm(doc), gone = id => { const f = fileOf(d, id); return !map.has(f); };
     for (const f of d.flow) if (f.t === 'photos') f.ids = f.ids.filter(id => !gone(id)); d.best = d.best.filter(id => !gone(id)); for (const x of [...d.detail, ...d.colors.items, d.gift]) if (x.photo && gone(x.photo)) x.photo = null;
-    for (const id of Object.keys(d.photos)) { if (gone(id)) delete d.photos[id]; else { const f = map.get(fileOf(d, id)); if (f === id) delete d.photos[id].file; else d.photos[id].file = f; } }
+    for (const id of Object.keys(d.photos)) { if (gone(id)) delete d.photos[id]; else { const f = map.get(fileOf(d, id)); if (f === id) delete d.photos[id].file; else d.photos[id].file = f; if (d.photos[id].big && !(await S.big(f))) delete d.photos[id].big; } }
     const old = await S.doc(d.id); d.rev = 0;
     if (old && how === 'over') { const o = { ...old, id: uid(), rev: 0, deleted: Date.now() }; await S.save(o); const t = await S.thumb(old.id); if (t) await S.setThumb(o.id, t); d.rev = old.rev; } else if (old) d.id = uid();
     d.updated = Date.now(); await S.save(d); return { id: d.id, lost: bad.length };

@@ -420,7 +420,7 @@
       try { await Promise.race([opened(im), new Promise((_, no) => { t = setTimeout(() => no(Error('slow')), window.DetailEngine.wait * n); })]); return { im, close }; } catch (e) { close(); if (e.message !== 'slow' || n > 2) throw e; } finally { clearTimeout(t); }
     }
   }
-  const decode = async v => !v ? null : typeof v !== 'string' && !(v instanceof Blob) ? { im: v } : open(v);
+  const decode = async v => !v ? null : typeof v !== 'string' && !(v instanceof Blob) ? { im: v, close: v.own && (() => { v.width = v.height = 0; }) } : open(v);   // own = 이 그림판은 여기서만 쓰니 다 쓰면 비움
 
   /* ── 글꼴 받기 ── 쓰는 글자에 필요한 조각만 */
   let linked = null; const have = new Map();
