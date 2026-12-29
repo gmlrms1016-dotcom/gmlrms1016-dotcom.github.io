@@ -22,6 +22,7 @@
  * pool.need([id…]) 사진 불러오기 · pool.drop(id) 사진을 바꿨을 때 버리기 · pool.clear() 모두 버리기
  *
  * 글 규칙: 줄은 배열의 한 칸 = 한 줄. 넘치면 단어에서 줄을 바꿈. 안내(notice) 글에서 **글자** 는 굵게.
+ * 디테일 하나 = {labels:[영문 제목 줄…], desc:[한글 설명 줄…], photo, pos:'top'|'bottom', side:''|'left'|'right'}  글이 사진의 어느 쪽인지. side 가 있으면 pos 보다 먼저
  * 사진 크기 photos[id].width: 860 이상 = 꽉 차게(그림자 없음), 그 아래 = 가운데 + 그림자. 비율은 w · h 로 정함.
  *   detail 사진은 최대 760(폭 700 이하로 정한 사진은 640), 컬러 카드 440, 6칸형 200, 선물 420 으로 고정.
  */
@@ -50,7 +51,7 @@
       dark: '#25211e', darkLine: 'rgba(232,225,215,.16)',
       tag: S('serif', 400, 27, 1.4, 0, '#7a6f64', 1), tagCaps: S('serif', 500, 17, 1.4, .3, '#7a6f64'),
       name: S('serif', 500, 60, 1.1, 0, '#1f1b18'), intro: S('kserif', 400, 18.5, 2.15, 0, '#3a332d'),
-      chapter: S('serif', 500, 31, 0, .3, '#1f1b18'), note: S('sans', 400, 17, 2.05, 0, '#463e37'),
+      chapter: S('serif', 500, 31, 0, .3, '#1f1b18'), note: S('sans', 400, 17, 2.05, 0, '#463e37'), dnote: S('sans', 400, 16.5, 1.95, 0, '#463e37'),
       sec: S('serif', 500, 46, 1.1, .34, '#1f1b18'), dlabel: S('serif', 600, 21, 1.6, .24, '#2b2622'),
       cname: S('serif', 500, 24, 0, .24, '#1f1b18'), sw: S('serif', 400, 20, 0, 0, '#1f1b18', 1),
       fabK: S('sans', 400, 14, 0, .14, '#7a6f64', 0, 1), fabV: S('sans', 600, 19.5, 0, 0, '#1f1b18'),
@@ -67,7 +68,7 @@
       dark: '#1c1e21', darkLine: 'rgba(230,232,234,.14)',
       tag: S('sans', 300, 19, 1.4, .04, '#80858b', 0, 1), tagCaps: S('sans', 400, 14, 1.4, .32, '#80858b'),
       name: S('sans', 600, 50, 1.18, -.025, '#15171a', 0, 1), intro: S('sans', 400, 17.5, 2, 0, '#3b3f44'),
-      chapter: S('sans', 500, 22, 0, .34, '#15171a'), note: S('sans', 400, 16.5, 2.05, 0, '#43474c'),
+      chapter: S('sans', 500, 22, 0, .34, '#15171a'), note: S('sans', 400, 16.5, 2.05, 0, '#43474c'), dnote: S('sans', 400, 16.5, 1.95, 0, '#43474c'),
       sec: S('sans', 300, 38, 1.1, .42, '#15171a'), dlabel: S('sans', 600, 15, 1.6, .26, '#15171a'),
       cname: S('sans', 500, 17, 0, .26, '#15171a'), sw: S('sans', 500, 15, 0, .04, '#15171a', 0, 1),
       fabK: S('sans', 400, 14, 0, .14, '#80858b', 0, 1), fabV: S('sans', 600, 19.5, 0, 0, '#15171a'),
@@ -207,15 +208,22 @@
 
     // DETAIL
     {
-      const its = arr(doc.detail).map((d, i) => ({ i, ls: lines(obj(d).labels), id: obj(d).photo, pos: obj(d).pos })).filter(d => d.ls.length || has(d.id) || guide);
+      const its = arr(doc.detail).map((d, i) => ({ i, ls: lines(obj(d).labels), ds: lines(obj(d).desc), id: obj(d).photo, pos: obj(d).pos, side: obj(d).side })).filter(d => d.ls.length || d.ds.length || has(d.id) || guide);
       if (its.length) {
         const top = y; cut(y); y += 160; secTitle('DETAIL'); const st = t.dlabel;
         its.forEach((d, n) => {
           if (n) y += 116; cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = Math.min(pw, pw > 700 ? 760 : 640), ls = wrapAll(st, d.ls, 760), pics = has(d.id) || guide;
-          const label = () => { y += para(st, ls, W / 2, y); rect(W / 2 - 12, y + 16, 24, 1, t.bar); y += 17; };
-          if (ls.length && d.pos !== 'bottom') { label(); if (pics) y += 34; }
+          if (/^(left|right)$/.test(d.side) && pics && d.ls.length + d.ds.length) { // 사진과 글을 나란히 (글은 왼쪽 맞춤 · 세로 가운데)
+            const pw2 = pw > 700 ? 440 : 380, tw = 760 - pw2 - 40, ph = has(d.id) ? high(d.id, pw2) : pw2, a = wrapAll(st, d.ls, tw), b = wrapAll(t.dnote, d.ds, tw), th = (a.length ? a.length * met(st).lh + 17 : 0) + (a.length && b.length ? 22 : 0) + b.length * met(t.dnote).lh, h = Math.max(ph, th), px = d.side === 'left' ? 50 + tw + 40 : 50, tx = d.side === 'left' ? 50 : 50 + pw2 + 40;
+            pic(d.id, px, y + (h - ph) / 2, pw2, { sh: t.shDetail, ratio: 1 }); let yy = y + (h - th) / 2;
+            if (a.length) { a.forEach((s, k) => text(st, s, tx, yy + k * met(st).lh)); yy += a.length * met(st).lh; rect(tx, yy + 16, 24, 1, t.bar); yy += 17 + (b.length ? 22 : 0); } b.forEach((s, k) => text(t.dnote, s, tx, yy + k * met(t.dnote).lh));
+            y += h; block('detail', y0, y - y0, d.i); return;
+          }
+          const ds = wrapAll(t.dnote, d.ds, 640), words = ls.length || ds.length;
+          const label = () => { if (ls.length) { y += para(st, ls, W / 2, y); rect(W / 2 - 12, y + 16, 24, 1, t.bar); y += 17; } if (ds.length) { if (ls.length) y += 22; y += para(t.dnote, ds, W / 2, y); } };
+          if (words && d.pos !== 'bottom') { label(); if (pics) y += 34; }
           y += pic(d.id, (W - w) / 2, y, w, { sh: t.shDetail, ratio: 1 });
-          if (ls.length && d.pos === 'bottom') { if (pics) y += 38; label(); }
+          if (words && d.pos === 'bottom') { if (pics) y += 38; label(); }
           block('detail', y0, y - y0, d.i);
         });
         y += 140; blocks.push({ key: 'detail', y: top, h: y - top }); prev = 'detail';

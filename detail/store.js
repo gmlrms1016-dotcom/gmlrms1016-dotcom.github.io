@@ -10,6 +10,7 @@
  *   doc.photos[id].file = 사진 알맹이 id       같은 사진을 다른 칸에서 또 쓸 때 (없으면 id 가 곧 알맹이 id)
  *   doc.size.kind = 옷 종류
  *   doc.ko = 한글 이름 (파일 이름에만 씀) · doc.best = 대표로 고른 사진 id (고른 순서 · 4장까지)
+ *   doc.detail[] 의 desc = 한글 설명 줄들 · side = 'left'|'right' (글이 사진 옆) · 없으면 pos 대로
  *
  * 자료에 새 칸을 더할 때: S.norm 에 넣고 SHAPE 를 하나 올림. 옛 판이 열린 창은 모르는 칸을 지우고 저장하므로,
  *   저장할 때마다 meta 의 plus:<상품 id> 에 한 벌 더 두고(n = SHAPE), 읽을 때 n 이 낮거나 없으면(옛 판이 적은 것) 빠진 칸만 거기서 되살림.
@@ -21,7 +22,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 1, PLUS = 'plus:';
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 2, PLUS = 'plus:';
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -80,7 +81,7 @@
       v: 1, id: okId(d.id) ? d.id : uid(), rev: Number.isInteger(d.rev) && d.rev > 0 ? d.rev : 0, updated: +d.updated > 0 ? +d.updated : Date.now(), theme: d.theme === 'gray' ? 'gray' : 'beige',
       name: lines(d.name, 6), ko: str(d.ko, 60), best: [...new Set(arr(d.best, 20).filter(has))].slice(0, 4), tag: str(d.tag, 300), tagCaps: d.tagCaps === true, intro: lines(d.intro, 30),
       flow: arr(d.flow, 200).map(f => { f = obj(f); return f.t === 'color' ? { t: 'color', name: str(f.name, 30), hex: hex(f.hex) } : f.t === 'photos' ? { t: 'photos', ids: arr(f.ids, 500).filter(has) } : f.t === 'text' ? { t: 'text', paras: arr(f.paras, 40).map(p => lines(p)) } : null; }).filter(Boolean),
-      detail: arr(d.detail, 60).map(x => ({ labels: lines(obj(x).labels, 8), photo: pid(obj(x).photo), pos: obj(x).pos === 'bottom' ? 'bottom' : 'top' })),
+      detail: arr(d.detail, 60).map(x => ({ labels: lines(obj(x).labels, 8), desc: lines(obj(x).desc, 20), side: /^(left|right)$/.test(obj(x).side) ? obj(x).side : '', photo: pid(obj(x).photo), pos: obj(x).pos === 'bottom' ? 'bottom' : 'top' })),
       colors: { mode: C.mode === 'grid' ? 'grid' : 'card', items: arr(C.items, 60).map(c => ({ name: str(obj(c).name, 30), hex: hex(obj(c).hex), photo: pid(obj(c).photo) })) },
       fabric: pairs(d.fabric),
       size: { kind: str(Z.kind, 20), title: str(Z.title, 200), fabric: str(Z.fabric, 300), fabricAfter: Z.fabricAfter === true, head: arr(Z.head, 20).map(x => str(x, 60)), rows: arr(Z.rows, 30).map(r => [str(arr(r)[0], 40), arr(arr(r)[1], 20).map(x => str(x, 40))]) },
