@@ -24,7 +24,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 5, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 6, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -91,6 +91,8 @@
     return Object.fromEntries(S.TYPES.map(g => { const o = obj(v[g]), r = {}; for (const k of ['ko', 'en']) if (typeof o[k] === 'string' && /^[a-z]{2,20}$/.test(o[k])) r[k] = o[k]; if (hex(o.hex)) r.hex = hex(o.hex); if (/^(left|center|right)$/.test(o.al)) r.al = o.al; for (const [k, a, b] of [['k', .5, 2.2], ['wt', 100, 900], ['ls', -.2, 1], ['lh', .5, 3]]) { const n = num(o[k], a, b); if (n !== undefined) r[k] = n; } return [g, r]; }));
   };
   S.normLook = v => { v = obj(v); const o = { bg: { hex: hex(obj(v.bg).hex) }, soft: { hex: hex(obj(v.soft).hex) } }; for (const [k, a, b] of [['photo', 0, 120], ['sec', .3, 2], ['side', 0, 160]]) if (typeof v[k] === 'number' && Number.isFinite(v[k])) o[k] = Math.max(a, Math.min(b, v[k])); return o; };
+  const word = v => typeof v === 'string' && /^[a-z]{2,20}$/.test(v) ? v : '', words = v => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => word(k) && word(x)).slice(0, 40));
+  S.normStyle = v => ({ all: word(obj(v).all), by: words(obj(v).by) }); S.normLay = words;   // 모르는 이름은 엔진이 안 씀
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
     const doc = {
@@ -103,7 +105,7 @@
       size: { kind: str(Z.kind, 20), title: str(Z.title, 200), fabric: str(Z.fabric, 300), fabricAfter: Z.fabricAfter === true, head: arr(Z.head, 20).map(x => str(x, 60)), rows: arr(Z.rows, 30).map(r => [str(arr(r)[0], 40), arr(arr(r)[1], 20).map(x => str(x, 40))]) },
       gift: S.parts.gift(d.gift, pid), model: S.parts.model(d.model), notice: S.parts.notice(d.notice), photos: P,
       comment: { on: obj(d.comment).on === true, lines: lines(obj(d.comment).lines) }, view: { on: obj(d.view).on === true, ids: arr(obj(d.view).ids, 200).filter(has) }, info: { on: obj(d.info).on === true, rows: pairs(obj(d.info).rows) },
-      order: [...new Set(arr(d.order, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))], look: S.normLook(d.look),
+      order: [...new Set(arr(d.order, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))], look: S.normLook(d.look), style: S.normStyle(d.style), lay: S.normLay(d.lay),
       off: { hero: off.hero === true, intro: off.intro === true, flow: off.flow === true, detail: off.detail === true, colors: off.colors === true, fabric: off.fabric === true, size: off.size === true }
     };
     if (+d.deleted > 0) doc.deleted = +d.deleted; return doc;

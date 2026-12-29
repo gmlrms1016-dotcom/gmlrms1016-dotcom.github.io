@@ -55,6 +55,7 @@
   };
   const PICK = [...Object.values(FONTS.ko), ...Object.values(FONTS.en)], own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null;
   function famOf(base, ko, en) { // 자리 높이(a · d)는 원래 글꼴 것을 그대로 써서, 글꼴을 바꿔도 줄 자리가 안 흔들림
+    if (base.includes('|')) { const o = base.split('|'); base = o[0]; ko = own(FONTS.ko, ko) ? ko : o[1]; en = own(FONTS.en, en) ? en : o[2]; }   // 디자인이 이미 고른 글꼴 위에 덧씀
     const K = own(FONTS.ko, ko), N = own(FONTS.en, en); if (!K && !N) return base; const key = base + '|' + (K ? ko : '') + '|' + (N ? en : ''); if (FAM[key]) return key;
     const B = FAM[base], list = []; if (N) list.push(N.css); else if (base === 'serif') list.push('"Detail Serif"'); else if (base === 'tab' && ko === 'pretendard') list.push('"Detail Tab"'); list.push(K ? K.css : /serif$/.test(base) ? '"Noto Serif KR"' : 'Pretendard'); const need = [...list]; list.push(...B.css.split(',').filter(x => !/Detail/.test(x) && !list.includes(x)));
     FAM[key] = { css: list.join(','), a: B.a, d: B.d, first: !!N || base === 'serif', need }; return key;   // need = 받을 글꼴 (나머지는 못 받았을 때 대신 쓰는 것)
@@ -99,6 +100,31 @@
       nT: S('sans', 600, 15.5, 1.95, .02, '#ffffff'), nP: S('sans', 400, 15, 1.95, 0, '#b9bec3'), nB: S('sans', 600, 15, 1.95, 0, '#ffffff')
     }
   };
+
+  /* ── 디자인 다섯 ── 위 두 테마에서 달라지는 것만 적음. 사진 그림자가 없고 모두 흰 바탕
+   * bare = 연한 칸도 흰 바탕 · hero: 'plain' 이름만 | 'rule' 위에 굵은 선 · chap: 'plain' | 'left' | 'box' 컬러 제목 · card: 'plain' | 'line' | 'left' 설명 글 · secTop = 칸 제목 위 가는 선 */
+  {
+    const F = (b, ko, en) => famOf(b, ko, en), al = (st, a) => ({ ...st, al: a || 'left' }), kin = (base, o) => ({ ...THEME[base], shPhoto: 0, shDetail: 0, shCard: 0, shSw: 0, ...o }), pf = F('serif', 'pretendard', 'playfair'), mo = F('sans', 'pretendard', 'montserrat'), bo = F('serif', 'nanum', 'bodoni'), na = F('kserif', 'nanum'), ga = F('serif', 'nanum', 'cormorant');
+    THEME.minimal = kin('gray', { bg2: '#f7f7f8', line: '#e6e8ea', bar: '', bare: true, hero: 'plain', chap: 'plain', card: 'plain', dark: '#f5f6f7', darkLine: '#e0e3e6',
+      tag: S('sans', 400, 16, 1.5, 0, '#80858b'), tagCaps: S('sans', 500, 13, 1.5, .16, '#80858b'), name: S('sans', 600, 44, 1.25, -.02, '#15171a'), intro: S('sans', 400, 17, 2, 0, '#43474c'), chapter: S('sans', 600, 22, 0, .04, '#15171a'), sec: S('sans', 600, 28, 1.2, .04, '#15171a'), dlabel: S('sans', 600, 18, 1.6, .02, '#15171a'), cname: S('sans', 600, 17, 0, .04, '#15171a'),
+      sizeT: S('sans', 600, 20, 0, .02, '#15171a'), modelT: S('sans', 600, 20, 0, .04, '#15171a'), modelV: S('sans', 500, 23, 0, 0, '#15171a'), cmT: S('sans', 600, 20, 0, .04, '#15171a'), nT: S('sans', 600, 15.5, 1.95, 0, '#15171a'), nP: S('sans', 400, 15, 1.95, 0, '#4b5056'), nB: S('sans', 600, 15, 1.95, 0, '#15171a') });
+    THEME.magazine = kin('gray', { bg2: '#f4f2ef', gold: '#111111', bar: '#111111', bare: true, hero: 'rule', chap: 'left', card: 'plain', dark: '#111111',
+      tag: al(S(pf, 400, 21, 1.4, 0, '#6b6b6b')), tagCaps: al(S('sans', 600, 13, 1.4, .24, '#111111')), name: al(S(pf, 700, 76, 1.06, -.01, '#111111')), intro: al(S('sans', 400, 17.5, 1.95, 0, '#333333')), chapter: S(pf, 600, 38, 0, 0, '#111111'), note: al(S('sans', 400, 17, 2, 0, '#333333')), dnote: S('sans', 400, 16.5, 1.9, 0, '#444444'), sec: al(S(pf, 700, 56, 1.1, -.01, '#111111')), dlabel: S(pf, 600, 24, 1.4, 0, '#111111'), cname: S(pf, 600, 24, 0, 0, '#111111'),
+      sizeT: S(pf, 600, 28, 0, 0, '#111111'), modelT: S(pf, 600, 30, 0, 0, '#111111'), modelV: S(pf, 500, 27, 0, 0, '#111111'), cmT: S(pf, 600, 30, 0, 0, '#111111') });
+    THEME.editorial = kin('beige', { bg2: '#f3f2ee', ink: '#22241f', line: '#d9d8d1', gold: '#7c7f72', bar: '', cardFrame: '', heroFrame: '', diamond: false, hero: 'plain', chap: 'left', card: 'left', secTop: true, dark: '#2b2d28', darkLine: 'rgba(243,242,238,.18)',
+      tag: al(S(ga, 400, 24, 1.4, 0, '#7c7f72')), tagCaps: al(S('sans', 500, 13, 1.4, .3, '#7c7f72')), name: al(S(ga, 400, 74, 1.05, -.01, '#22241f')), intro: al(S(na, 400, 18, 2.1, 0, '#3d4038')), chapter: S(ga, 400, 40, 0, .02, '#22241f'), note: al(S(na, 400, 17, 2.1, 0, '#3d4038')), dnote: S(na, 400, 16, 2, 0, '#3d4038'), sec: al(S('sans', 500, 15, 1.4, .3, '#22241f')), dlabel: S(ga, 500, 26, 1.4, 0, '#22241f'), cname: S(ga, 500, 27, 0, .02, '#22241f'), gift: S(na, 400, 19, 2.1, 0, '#22241f'),
+      sizeT: S(ga, 500, 30, 0, .02, '#22241f'), modelT: S('sans', 500, 15, 0, .3, '#22241f'), cmT: S('sans', 500, 15, 0, .3, '#22241f'), cmP: S(na, 400, 18, 2.1, 0, '#3d4038') });
+    THEME.chic = kin('gray', { bg2: '#ededee', ink: '#0c0c0d', gold: '#0c0c0d', bar: '#0c0c0d', cardFrame: '', hero: 'rule', chap: 'box', card: 'line', dark: '#0c0c0d',
+      tag: S(mo, 400, 16, 1.4, .04, '#5c5f63'), tagCaps: S(mo, 600, 13, 1.4, .3, '#0c0c0d'), name: S(mo, 700, 54, 1.12, -.01, '#0c0c0d'), intro: S('sans', 500, 17, 2, 0, '#2e3033'), chapter: S(mo, 600, 21, 0, .16, '#ffffff'), note: S('sans', 400, 16.5, 2, 0, '#2e3033'), sec: S(mo, 700, 34, 1.1, .1, '#0c0c0d'), dlabel: S(mo, 600, 17, 1.6, .08, '#0c0c0d'), cname: S(mo, 600, 17, 0, .12, '#0c0c0d'),
+      sizeT: S(mo, 600, 22, 0, .08, '#0c0c0d'), modelT: S(mo, 700, 22, 0, .1, '#0c0c0d'), modelV: S(mo, 500, 24, 0, 0, '#0c0c0d'), cmT: S(mo, 700, 22, 0, .1, '#0c0c0d') });
+    THEME.premium = kin('beige', { bg2: '#f8f4ec', gold: '#b08d57', bar: '#b08d57', line: '#e6dcc9', heroFrame: 'rgba(176,141,87,.6)', heroFrame2: 'rgba(176,141,87,.35)', cardFrame: 'rgba(176,141,87,.5)', dark: '#1d1a16', darkLine: 'rgba(230,207,159,.24)',
+      tag: S(na, 400, 18, 1.6, .02, '#8a7758'), tagCaps: S(bo, 500, 15, 1.4, .34, '#8a7758'), name: S(bo, 500, 60, 1.14, .01, '#1d1a16'), intro: S(na, 400, 18, 2.15, 0, '#3f382d'), chapter: S(bo, 500, 28, 0, .2, '#1d1a16'), note: S(na, 400, 16.5, 2.15, 0, '#3f382d'), dnote: S(na, 400, 16, 2.05, 0, '#3f382d'), sec: S(bo, 500, 40, 1.1, .16, '#1d1a16'), dlabel: S(bo, 500, 21, 1.6, .1, '#1d1a16'), cname: S(bo, 500, 22, 0, .14, '#1d1a16'), gift: S(na, 400, 19.5, 2.1, 0, '#2e2823'),
+      sizeT: S(bo, 500, 28, 0, .1, '#1d1a16'), modelT: S(bo, 500, 24, 0, .16, '#1d1a16'), modelV: S(bo, 500, 26, 0, 0, '#1d1a16'), cmT: S(bo, 500, 24, 0, .16, '#1d1a16'), cmP: S(na, 400, 17.5, 2.1, 0, '#3f382d'), nT: S('sans', 600, 15.5, 1.95, .02, '#e6cf9f') });
+  }
+  // 어느 칸이 어느 디자인인지: doc.style = { all, by:{칸:디자인} } (없으면 doc.theme)
+  const styleOf = (doc, k) => { const s = obj(obj(doc).style), a = obj(s.by)[k]; return own(THEME, a) ? a : own(THEME, s.all) ? s.all : obj(doc).theme === 'gray' ? 'gray' : 'beige'; };
+  /* 배치: doc.lay = { flow, detail, colors, view } · 없으면 원래대로. top 사진 위 · bottom 아래 · left · right · two · three 나란히 · asym 크고 작게 · full 꽉 차게 */
+  const LAYS = ['top', 'bottom', 'left', 'right', 'two', 'three', 'asym', 'full'], LAY = { flow: LAYS, detail: LAYS, colors: LAYS, view: ['two', 'three', 'asym', 'full'] };
 
   /* ── 글자 고치기 ── doc.type = { all:{…}, name:{…}, … } 안 고친 것은 원래 모양 그대로 (새로 만들지도 않음)
    * 하나 = { ko, en: 글꼴 이름표 · k: 크기 배수 · wt: 굵기 · hex: 색 · ls: 자간에 더할 em · lh: 줄 간격 배수 · al: 'left'|'center'|'right' } */
@@ -186,19 +212,20 @@
 
   /* ── 칸 놓기 ── 결과는 그릴 것 목록(ops) */
   function layout(doc, opt) {
-    doc = obj(doc); const guide = !!(opt && opt.guide), theme = doc.theme === 'gray' ? 'gray' : 'beige', K = obj(doc.look), P = obj(doc.photos); let t = typed(THEME[theme], doc.type); if (hexOf(obj(K.soft).hex)) t = { ...t, bg2: K.soft.hex };
+    doc = obj(doc); const guide = !!(opt && opt.guide), theme = styleOf(doc), K = obj(doc.look), P = obj(doc.photos), soft = hexOf(obj(K.soft).hex), made = {}, dress = k => { const n = styleOf(doc, k); if (!made[n]) { const x = typed(THEME[n], doc.type); made[n] = soft ? { ...x, bg2: soft, bare: false } : x; } return made[n]; }; let t = dress('');
+    const layOf = k => { const v = obj(doc.lay)[k]; return LAY[k].includes(v) ? v : ''; };
     const lim = (v, a, b, z) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : z, kSec = lim(K.sec, .3, 2, 1), sp = v => kSec === 1 ? v : Math.round(v * kSec), gPhoto = lim(K.photo, 0, 120, 16), wide = W - 2 * lim(K.side, 0, 160, 0), off = obj(doc.off), DO = {};
     const ops = [], blocks = [], cuts = []; let y = 0, prev = '';
-    const rect = (x, y, w, h, c) => ops.push({ k: 'rect', x, y, w, h, c });
-    const frame = (x, y, w, h, c) => ops.push({ k: 'frame', x, y, w, h, c });
-    const shade = (x, y, w, h, sh) => ops.push({ k: 'shadow', x, y, w, h, sh });
+    const rect = (x, y, w, h, c) => c && ops.push({ k: 'rect', x, y, w, h, c }), under = (top, own) => { if (!t.bare) rect(0, top, W, y - top, t.bg2); ops.push(...own); };
+    const frame = (x, y, w, h, c) => c && ops.push({ k: 'frame', x, y, w, h, c });
+    const shade = (x, y, w, h, sh) => sh && ops.push({ k: 'shadow', x, y, w, h, sh });
     const text = (st, s, x, top) => { if (s) ops.push({ k: 'text', st, s, x, y: top + met(st).base }); };
     const side = (st, w, cx, box) => !box || !st.al || st.al === 'center' ? cx - w / 2 : st.al === 'left' ? cx - box / 2 : cx + box / 2 - w;   // box = 왼쪽 · 오른쪽으로 붙일 때의 폭
     const center = (st, s, cx, top, box) => text(st, s, side(st, full(st, s), cx, box), top);
     const para = (st, a, cx, top, box) => { a.forEach((s, i) => center(st, s, cx, top + i * met(st).lh, box)); return a.length * met(st).lh; };
     const chip = (x, y, d, c) => ops.push({ k: 'chip', x, y, d, c: hexOf(c), ring: hexOf(c) ? t.line : t.gold }), dot = c => !!hexOf(c) || guide;   // 색을 안 골랐으면 guide 일 때만 점선 동그라미
     const cut = (y, level) => cuts.push({ y, level: level || 0 });
-    const block = (key, y, h, i, j) => blocks.push({ key, i, j, y, h });
+    const block = (key, y, h, i, j, x, w) => blocks.push(w ? { key, i, j, y, h, x, w } : { key, i, j, y, h });   // x · w 는 나란히 놓은 사진만
     const has = id => { const p = id != null && Object.prototype.hasOwnProperty.call(P, id) && P[id]; return !!p && p.w > 0 && p.h > 0; };
     const high = (id, w) => Math.floor(P[id].h * w / P[id].w * 128 + 1e-6) / 128;   // 크롬과 같은 단위로 내림 (쌓이면 1픽셀씩 밀림)
     // 사진 (없으면 guide 일 때만 빈 상자) → 높이
@@ -208,47 +235,84 @@
       else { ops.push({ k: 'hole', x, y, w, h, c: t.gold }); center(t.modelK, '사진 자리', x + w / 2, y + h / 2 - 9); }
       return h;
     };
-    const secTitle = s => { center(t.sec, s, W / 2, y, 720); y += met(t.sec).lh + 24; rect(side(t.sec, 40, W / 2, 720), y, 40, 1, t.bar); y += 1 + 84; };
+    const secTitle = s => { if (t.secTop) { rect(70, y, 720, 1, t.ink); y += 24; } center(t.sec, s, W / 2, y, 720); y += met(t.sec).lh + 24; rect(side(t.sec, 40, W / 2, 720), y, 40, 1, t.bar); y += 1 + 84; };
     const ghost = (a, s) => a.length || !guide ? a : [s];
     const faint = (on, fn) => { const n = ops.length, r = fn(); if (on) for (let i = n; i < ops.length; i++) ops[i].dim = 1; return r; };   // 아직 안 적은 자리의 안내 글은 연하게 (미리보기에서만)
 
     // 첫 화면
     DO.hero = withIntro => {
-      const top = y, st = doc.tagCaps ? t.tagCaps : t.tag, at = ops.length; if (y) cut(y); y += sp(118); rect(W / 2 - .5, y, 1, 66, t.gold); y += 66 + 42;
+      const top = y, st = doc.tagCaps ? t.tagCaps : t.tag, at = ops.length; if (y) cut(y); y += sp(118); if (t.hero === 'rule') { rect(70, y, 720, 5, t.ink); y += 5 + 54; } else if (!t.hero) { rect(W / 2 - .5, y, 1, 66, t.gold); y += 66 + 42; }
       const tag = wrapAll(st, lines(doc.tag), 720), name = balance(t.name, ghost(lines(doc.name), '상품 이름'), 720), intro = withIntro ? wrapAll(t.intro, ghost(lines(doc.intro), '소개 글'), 720) : [];
       if (tag.length) { y += para(st, tag, W / 2, y, 720); if (name.length) y += 22; }
       y += faint(!lines(doc.name).length, () => para(t.name, name, W / 2, y, 720));
       if (intro.length) {
-        y += 46;
-        if (t.diamond) { const x = side(t.intro, 151, W / 2, 720); rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(side(t.intro, 40, W / 2, 720), y, 40, 1, t.ink); y += 1; }
+        y += t.hero ? 30 : 46;
+        if (t.hero) y -= 42; else if (t.diamond) { const x = side(t.intro, 151, W / 2, 720); rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(side(t.intro, 40, W / 2, 720), y, 40, 1, t.ink); y += 1; }
         y += 42; y += faint(!lines(doc.intro).length, () => para(t.intro, intro, W / 2, y, 720));
       }
-      y += sp(124); const back = ops.splice(at); rect(0, top, W, y - top, t.bg2); frame(26, top + 26, W - 52, y - top - 52, t.heroFrame); ops.push(...back);
+      y += sp(124); const back = ops.splice(at); under(top, []); if (!t.hero) { frame(26, top + 26, W - 52, y - top - 52, t.heroFrame); frame(34, top + 34, W - 68, y - top - 68, t.heroFrame2); } ops.push(...back);
       block('hero', top, y - top); prev = 'hero';
     };
     // 소개 글을 상품 이름과 떼어 놓았을 때
     DO.intro = () => {
       const own = lines(doc.intro), a = wrapAll(t.intro, ghost(own, '소개 글'), 720); if (!a.length) return; const top = y, at = ops.length; cut(y); y += sp(110); rect(side(t.intro, 40, W / 2, 720), y, 40, 1, t.bar); y += 1 + 42; y += faint(!own.length, () => para(t.intro, a, W / 2, y, 720)); y += sp(110);
-      const back = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...back); block('intro', top, y - top);
+      under(top, ops.splice(at)); block('intro', top, y - top);
     };
     DO.comment = () => {
       const C = obj(doc.comment), own = lines(C.lines), a = wrapAll(t.cmP, ghost(own, '코멘트'), 640); if (!C.on || !a.length) return; const top = y; cut(y); y += sp(140); center(t.cmT, 'COMMENT', W / 2, y, 640); y += met(t.cmT).lh + 40; y += faint(!own.length, () => para(t.cmP, a, W / 2, y, 640)); y += sp(140); block('comment', top, y - top);
     };
     // PRODUCT VIEW: 사진 두 장씩 나란히 (마지막 한 장이 남으면 크게)
     DO.view = () => {
-      const V = obj(doc.view), ids = arr(V.ids).filter(has); if (!V.on || !ids.length && !guide) return; const top = y, g = gPhoto, w = Math.min(760, wide); cut(y); y += sp(160); secTitle('PRODUCT VIEW'); if (!ids.length) ids.push(null, null); const x0 = (W - w) / 2, cw = (w - g) / 2;
-      for (let i = 0; i < ids.length; i += 2) { if (i) y += g; cut(y, i ? 0 : 1); y += i + 1 < ids.length ? Math.max(pic(ids[i], x0, y, cw), pic(ids[i + 1], x0 + cw + g, y, cw)) : pic(ids[i], x0, y, w); } y += sp(140); block('view', top, y - top);
+      const V = obj(doc.view), ids = arr(V.ids).filter(has); if (!V.on || !ids.length && !guide) return; const top = y, g = gPhoto, w = Math.min(760, wide); cut(y); y += sp(160); secTitle('PRODUCT VIEW'); if (!ids.length) ids.push(null, null); const x0 = (W - w) / 2, cw = (w - g) / 2, lay = layOf('view');
+      if (lay === 'full') ids.forEach((id, i) => { if (i) y += Number.isFinite(K.photo) ? g : 0; cut(y, i ? 0 : 1); y += pic(id, 0, y, W); }); else if (lay) gridOf(ids.map(id => ({ id })), lay, w, g); else for (let i = 0; i < ids.length; i += 2) { if (i) y += g; cut(y, i ? 0 : 1); y += i + 1 < ids.length ? Math.max(pic(ids[i], x0, y, cw), pic(ids[i + 1], x0 + cw + g, y, cw)) : pic(ids[i], x0, y, w); } y += sp(140); block('view', top, y - top);
     };
     DO.info = () => {
       const I = obj(doc.info), rows = arr(I.rows).map(r => [str(arr(r)[0]), str(arr(r)[1])]).filter(r => r[1]); if (!I.on || !rows.length) return; const top = y; cut(y); y += sp(160); secTitle('PRODUCT INFO'); rect(70, y, 720, 1, t.ink); y += 1;
       rows.forEach(([k, v], i) => { if (i) cut(y, 2); const a = k ? wrap(t.inK, k, 170) : [], b = wrap(t.inV, v, 490), ka = met(t.inK).lh, va = met(t.inV).lh, h = Math.max(a.length * ka, b.length * va); a.forEach((s, n) => text(t.inK, s, 90, y + 20 + n * ka)); b.forEach((s, n) => text(t.inV, s, 280, y + 20 + n * va)); y += h + 40; rect(70, y, 720, 1, t.line); y += 1; }); y += sp(140); block('info', top, y - top);
     };
 
+    /* ── 나란히 놓기 ── 사진을 안 자르고, 한 줄의 폭을 나눠서 높이를 맞춤. o = { id, key, i, j, cap(가운데 x, y, 폭) → 글 높이 } */
+    const tall = o => has(o.id) ? P[o.id].h / P[o.id].w : 1.25, share = (a, w) => { const sum = a.reduce((n, o) => n + 1 / tall(o), 0), ws = a.map(o => w / tall(o) / sum); return Math.min(...ws) < .6 * w / a.length ? a.map(() => w / a.length) : ws; };
+    const tile = (o, x, y, w) => { const h = pic(o.id, x, y, w); if (o.key) block(o.key, y, h, o.i, o.j, x, w); return h; };
+    const lineUp = (a, x0, w, g) => { let x = x0, most = 0; const ws = share(a, w - g * (a.length - 1)), hs = a.map((o, n) => { const h = tile(o, x, y, ws[n]), r = [x + ws[n] / 2, ws[n], h]; x += ws[n] + g; return r; }), top = Math.max(...hs.map(r => r[2])); a.forEach((o, n) => { if (o.cap) most = Math.max(most, o.cap(hs[n][0], y + top + 24, hs[n][1]) + 24); }); y += top + most; };
+    const gridOf = (list, mode, w, g, words) => { // 두 장씩 · 세 장씩 · 크고 작게
+      const x0 = (W - w) / 2, a = list.slice(), gy = words ? 64 : g; let n = 0; if (!a.length) return;
+      while (a.length) {
+        if (n) y += gy; cut(y, n ? 0 : 1);
+        if (mode === 'asym' && a.length > 2 && !words) { // 큰 것 하나 + 작은 것 둘 (줄마다 좌우를 바꿈)
+          const [A, B, C] = a.splice(0, 3), r = tall(B) + tall(C), wl = ((w - g) * r + g) / (tall(A) + r), wr = w - g - wl; if (wl < w * .42 || wl > w * .8) lineUp([A, B, C], x0, w, g); else { const xl = n % 2 ? x0 + wr + g : x0, xr = n % 2 ? x0 : x0 + wl + g, h = tile(A, xl, y, wl), hb = tile(B, xr, y, wr); tile(C, xr, y + hb + g, wr); y += h; }
+        } else { let k = mode === 'three' ? 3 : 2; if (k === 3 && a.length === 4) k = 2; const row = a.splice(0, k); if (row.length === 1 && (words || n)) { const one = words ? Math.min(w, 440) : w; lineUp(row, (W - one) / 2, one, g); } else lineUp(row, x0, w, g); }
+        n++;
+      }
+    };
+    const zig = (lay, n) => lay === 'asym' ? n % 2 ? 'right' : 'left' : lay;   // 비대칭 = 줄마다 사진 자리를 바꿈
+
     // 컬러 제목 · 사진 묶음 · 설명 글 (자유 순서)
-    DO.flow = () => arr(doc.flow).forEach((f, i) => {
+    DO.flow = () => { const lay = layOf('flow'); lay ? flowBy(lay) : arr(doc.flow).forEach((f, i) => one(f, i)); };
+    // 배치를 골랐을 때: 컬러 하나마다 사진과 글을 모아서 놓음
+    const flowBy = lay => {
+      const G = []; arr(doc.flow).forEach((f, i) => { f = obj(f); if (f.t === 'color' || !G.length) G.push({ c: null, ph: [], tx: [], n: 0 }); const g = G[G.length - 1]; if (f.t === 'color') g.c = [f, i]; else if (f.t === 'text') g.tx.push([f, i]); else if (f.t === 'photos') { g.n++; g.at = g.at === undefined ? i : g.at; arr(f.ids).forEach((id, j) => { if (has(id)) g.ph.push({ id, key: 'photo', i, j }); }); } });
+      const w = Math.min(760, wide);
+      for (const g of G) {
+        if (g.c) one(...g.c); if (!g.ph.length && guide && g.n) g.ph.push({ id: null, key: 'photo', i: g.at, j: 0 });
+        const words = () => g.tx.forEach(x => one(...x, true)), stack = full => g.ph.forEach((o, n) => { if (n) y += full && !Number.isFinite(K.photo) ? 0 : gPhoto; cut(y, n || prev !== 'color' ? 0 : 1); const p = has(o.id) ? P[o.id] : {}, iw = full ? W : Math.min(wide, Math.max(80, Math.min(W, +p.width || W))); y += tile(o, (W - iw) / 2, y, iw); prev = 'photos'; });
+        if (lay === 'bottom') { words(); if (g.tx.length && g.ph.length) y += 30; stack(); }
+        else if (lay === 'top' || lay === 'full') { stack(lay === 'full'); words(); }
+        else if (lay === 'left' || lay === 'right') { // 첫 사진 옆에 글, 나머지는 아래에 두 장씩
+          const [first, ...rest] = g.ph, ps = g.tx.flatMap(([f, i]) => arr(f.paras).map(lines).filter(a => a.length).map(a => [a, i])); if (!first || !ps.length) { gridOf(g.ph, 'two', w, gPhoto); if (g.ph.length) prev = 'photos'; words(); continue; }
+          cut(y, 1); const pw = Math.round(w * .6), tw = w - pw - 40, x0 = (W - w) / 2, px = lay === 'left' ? x0 : x0 + tw + 40, tx = lay === 'left' ? x0 + pw + 40 : x0, st = { ...t.note, al: t.note.al || 'left' }, lh = met(st).lh, as = ps.map(([a]) => wrapAll(st, a, tw)), th = as.reduce((n, a) => n + a.length * lh, 0) + 28 * (as.length - 1), ph = (has(first.id) ? high(first.id, pw) : pw * 1.25), h = Math.max(ph, th); tile(first, px, y + (h - ph) / 2, pw);
+          let yy = y + (h - th) / 2; block('text', yy, th, ps[0][1], undefined, tx, tw); as.forEach((a, n) => { if (n) yy += 28; yy += para(st, a, tx + tw / 2, yy, tw); }); y += h; if (rest.length) { y += gPhoto; gridOf(rest, 'two', w, gPhoto); } prev = 'photos';
+        } else { gridOf(g.ph, lay, w, gPhoto); if (g.ph.length) prev = 'photos'; words(); }
+      }
+    };
+    const one = (f, i, laid) => {
       f = obj(f); const top = y;
       if (f.t === 'color') {
         const s = str(f.name) || (guide ? 'COLOR' : ''); if (!s) return; const st = fit(t.chapter, s, 600), w = width(st, s), m = met(st); cut(y); y += sp(prev === 'text' ? 120 : 124);
+        if (t.chap) { // 선 없이: 가운데 · 왼쪽 · 검은 상자
+          const c = dot(f.hex), d = c ? 18 + 18 : 0, box = t.chap === 'box', lf = t.chap === 'left', x = lf ? 70 : W / 2 - (w + (box ? 0 : d)) / 2; if (lf) { rect(70, y, 720, 1, t.line); y += 28; } if (box) { if (c) { chip(421, y, 18, f.hex); y += 48; } rect(x - 30, y - 14, w + 60, m.lh + 28, t.ink); } else if (c) chip(x + 4, y + (m.lh - 18) / 2, 18, f.hex);
+          faint(!str(f.name), () => text(st, s, x + (box ? 0 : d), y)); y += m.lh + (box ? 60 : 40); block('color', top, y - top, i); prev = 'color'; return;
+        }
         if (dot(f.hex)) { chip(421, y, 18, f.hex); y += 48; } const x = W / 2 - w / 2 - 96, by = y + (m.lh - 1) / 2; rect(x, by, 72, 1, t.line); faint(!str(f.name), () => text(st, s, x + 96, y)); rect(x + 96 + w + 24, by, 72, 1, t.line); y += m.lh + 62;
         block('color', top, y - top, i); prev = 'color';
       } else if (f.t === 'photos') {
@@ -259,21 +323,23 @@
         });
         if (ids.length) prev = 'photos';
       } else if (f.t === 'text') {
-        const own = arr(f.paras).map(lines).filter(a => a.length), ps = ghost(own, ['설명 글']).map(a => wrapAll(t.note, a, t.note.al && t.note.al !== 'center' ? 600 : 640)); if (!ps.length) return; cut(y); y += sp(118);
+        const own = arr(f.paras).map(lines).filter(a => a.length), ps = ghost(own, ['설명 글']).map(a => wrapAll(t.note, a, t.note.al && t.note.al !== 'center' ? 600 : 640)); if (!ps.length) return; cut(y); y += sp(laid && prev === 'color' ? 40 : t.card ? 84 : 118);
         const lh = met(t.note).lh, h = 74 + 70 + ps.reduce((n, a) => n + a.length * lh, 0) + 32 * (ps.length - 1);
-        rect(70, y, 720, h, t.bg2); frame(82, y + 12, 696, h - 24, t.cardFrame); rect(W / 2, y - 34, 1, 68, t.gold);
+        if (t.card) y -= 40; if (!t.card) { rect(70, y, 720, h, t.bg2); frame(82, y + 12, 696, h - 24, t.cardFrame); rect(W / 2, y - 34, 1, 68, t.gold); } else if (t.card === 'line') { rect(130, y + 26, 600, 2, t.ink); rect(130, y + h - 28, 600, 2, t.ink); } else if (t.card === 'left') rect(96, y + 74, 1, h - 144, t.gold);
         let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += faint(!own.length, () => para(t.note, a, W / 2, yy, 600)); }); y += h + 30;
         block('text', top, y - top, i); prev = 'text';
       }
-    });
+    };
 
     // DETAIL
     DO.detail = () => {
       const its = arr(doc.detail).map((d, i) => ({ i, ls: lines(obj(d).labels), ds: lines(obj(d).desc), id: obj(d).photo, pos: obj(d).pos, side: obj(d).side })).filter(d => d.ls.length || d.ds.length || has(d.id) || guide);
       if (its.length) {
-        const top = y; cut(y); y += sp(160); secTitle('DETAIL'); const st = t.dlabel;
-        its.forEach((d, n) => {
-          if (n) y += sp(116); cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = Math.min(pw, pw > 700 ? 760 : 640), edge = Math.max(w, 640), ls = wrapAll(st, d.ls, st.al && st.al !== 'center' ? edge : 760), pics = has(d.id) || guide;
+        const top = y; cut(y); y += sp(160); secTitle('DETAIL'); const st = t.dlabel, lay = layOf('detail');
+        if (lay === 'two' || lay === 'three') gridOf(its.map(d => ({ id: d.id, key: 'detail', i: d.i, cap: d.ls.length + d.ds.length ? (cx, y, w) => { const a = wrapAll(st, d.ls, w), b = wrapAll(t.dnote, d.ds, w), h = para(st, a, cx, y, w); return h + (h && b.length ? 10 : 0) + para(t.dnote, b, cx, y + h + (h ? 10 : 0), w); } : null })), lay, Math.min(760, wide), 20, its.some(d => d.ls.length + d.ds.length));
+        else its.forEach((d, n) => {
+          if (lay) { d.side = /left|right|asym/.test(lay) ? zig(lay, n) : ''; d.side = d.side === 'left' ? 'right' : d.side === 'right' ? 'left' : ''; d.pos = lay === 'bottom' ? 'top' : 'bottom'; }   // side 는 글 자리라서 사진 자리와 반대
+          if (n) y += sp(116); cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = lay === 'full' ? W : Math.min(pw, pw > 700 ? 760 : 640), edge = Math.max(Math.min(w, 760), 640), ls = wrapAll(st, d.ls, st.al && st.al !== 'center' ? edge : 760), pics = has(d.id) || guide;
           if (/^(left|right)$/.test(d.side) && pics && d.ls.length + d.ds.length) { // 사진과 글을 나란히 (글은 왼쪽 맞춤 · 세로 가운데)
             const pw2 = pw > 700 ? 440 : 380, tw = 760 - pw2 - 40, ph = has(d.id) ? high(d.id, pw2) : pw2, a = wrapAll(st, d.ls, tw), b = wrapAll(t.dnote, d.ds, tw), th = (a.length ? a.length * met(st).lh + 17 : 0) + (a.length && b.length ? 22 : 0) + b.length * met(t.dnote).lh, h = Math.max(ph, th), px = d.side === 'left' ? 50 + tw + 40 : 50, tx = d.side === 'left' ? 50 : 50 + pw2 + 40;
             pic(d.id, px, y + (h - ph) / 2, pw2, { sh: t.shDetail, ratio: 1 }); let yy = y + (h - th) / 2;
@@ -297,7 +363,14 @@
       if (its.length) {
         const top = y, at = ops.length; cut(y); y += sp(160); secTitle('COLOR');
         const tagline = (st, s, hex, gap, cx, y, max) => { st = fit(st, s, max - 13 - gap); const d = dot(hex) ? 13 + (s ? gap : 0) : 0, w = d + (s ? full(st, s) : 0), m = met(st), x = cx - w / 2; if (d) chip(x, y + (m.lh - 13) / 2, 13, hex); text(st, s, x + d, y); return m.lh; };
-        if (C.mode === 'grid') {
+        const lay = layOf('colors');
+        if (lay === 'two' || lay === 'three') gridOf(its.map(c => ({ id: c.id, cap: c.s || dot(c.hex) ? (cx, y, w) => tagline(t.sw, c.s, c.hex, 11, cx, y, w) : null })), lay, Math.min(760, wide), 20, true);
+        else if (lay && lay !== 'bottom') its.forEach((c, n) => {
+          if (n) y += 72; cut(y, n ? 0 : 1); const at = zig(lay, n), side2 = /left|right/.test(at), w = lay === 'full' ? W : 440, ok = has(c.id) || guide, h = has(c.id) ? high(c.id, w) : w * 1.25;
+          if (side2 && ok) { const px = at === 'left' ? 50 : W - 50 - w, cx = at === 'left' ? (50 + w + W - 50) / 2 + 10 : (50 + W - 50 - w) / 2 - 10; pic(c.id, px, y, w); if (c.s || dot(c.hex)) tagline(t.cname, c.s, c.hex, 14, cx, y + (h - met(t.cname).lh) / 2, 280); y += h; }
+          else { if (ok) { pic(c.id, (W - w) / 2, y, w); y += h + 28; } y += tagline(t.cname, c.s, c.hex, 16, W / 2, y, 720); }
+        });
+        else if (C.mode === 'grid' && !lay) {
           for (let r = 0; r < its.length; r += 3) {
             if (r) { cut(y + 13, 1); y += 26; } const row = its.slice(r, r + 3), m = met(t.sw), hs = row.map(c => 26 + (has(c.id) ? high(c.id, 200) + 20 : guide ? 236 : 0) + m.lh + 24), h = Math.max(...hs), x0 = W / 2 - (row.length * 258 - 26) / 2;
             row.forEach((c, n) => { const x = x0 + n * 258; shade(x, y, 232, h, t.shSw); rect(x, y, 232, h, '#ffffff'); const ph = pic(c.id, x + 16, y + 26, 200, { ratio: 1.08 }); tagline(t.sw, c.s, c.hex, 11, x + 116, y + 26 + (ph ? ph + 20 : 0), 208); });
@@ -307,7 +380,7 @@
           if (n) y += 96; cut(y, n ? 0 : 1); y += tagline(t.cname, c.s, c.hex, 16, W / 2, y, 720);
           if (has(c.id) || guide) { y += 30; const h = (has(c.id) ? high(c.id, 440) : 550) + 92; shade(146, y, 568, h, t.shCard); rect(146, y, 568, h, '#ffffff'); pic(c.id, 210, y + 46, 440); y += h; }
         });
-        y += sp(150); const own = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...own); block('colors', top, y - top); prev = 'colors';
+        y += sp(150); under(top, ops.splice(at)); block('colors', top, y - top); prev = 'colors';
       }
     };
 
@@ -363,7 +436,7 @@
       if (G.on && (ls.length || has(G.photo))) {
         const top = y, at = ops.length; cut(y); y += sp(124); center(t.star, '★', W / 2, y); y += met(t.star).lh; if (ls.length) { y += 24; y += para(t.gift, ls, W / 2, y, 720); }
         if (has(G.photo) || guide) { y += 58; y += pic(G.photo, 220, y, 420, { blend: 'multiply' }); }
-        y += sp(136); const own = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...own); block('gift', top, y - top);
+        y += sp(136); under(top, ops.splice(at)); block('gift', top, y - top);
       }
     };
 
@@ -396,8 +469,10 @@
 
     // 순서대로 놓기. 소개 글이 상품 이름 바로 뒤면 한 칸으로, 원단과 사이즈도 붙어 있으면 한 칸으로
     const list = orderOf(doc.order).filter(k => off[k] !== true && (!['comment', 'view', 'info', 'gift', 'model', 'notice'].includes(k) || obj(doc[k]).on) && (k !== 'view' || guide || arr(obj(doc.view).ids).some(has)));
+    const only = opt && opt.only, same = (a, b) => styleOf(doc, a) === styleOf(doc, b);   // only = 고르는 작은 그림: 그 칸만
+    if (only) { list.length = 0; list.push(...[].concat(only)); }
     for (let i = 0; i < list.length; i++) {
-      const k = list[i], next = list[i + 1]; if (k === 'hero') { DO.hero(next === 'intro'); if (next === 'intro') i++; } else if (k === 'fabric') { DO.info2(true, next === 'size'); if (next === 'size') i++; } else if (k === 'size') DO.info2(false, true); else DO[k](); if (k !== 'flow') prev = k;
+      const k = list[i], next = list[i + 1] && same(k, list[i + 1]) ? list[i + 1] : ''; t = dress(k); if (k === 'hero') { DO.hero(next === 'intro'); if (next === 'intro') i++; } else if (k === 'fabric') { DO.info2(true, next === 'size'); if (next === 'size') i++; } else if (k === 'size') DO.info2(false, true); else DO[k](); if (k !== 'flow') prev = k;
     }
 
     ops.forEach(reach); const photoIds = [...new Set(ops.filter(o => o.k === 'img').map(o => o.id))];
@@ -456,7 +531,7 @@
     await pool.need(photosIn(L, top / scale, (top + height) / scale)); if (o.signal && o.signal.aborted) return false;
     if (canvas.width !== width) canvas.width = width; if (canvas.height !== height) canvas.height = height; paint(canvas.getContext('2d'), L, pool, { scale, top, height, width }); return true;
   }
-  const hit = (L, y) => L.blocks.filter(b => y >= b.y && y < b.y + b.h).sort((a, b) => a.h - b.h)[0] || null;
+  const hit = (L, y, x) => L.blocks.filter(b => y >= b.y && y < b.y + b.h && (x == null || b.x == null || x >= b.x && x < b.x + b.w)).sort((a, b) => a.h - b.h)[0] || null;
 
   /* ── 사진 창고 ── 푼 사진은 max 장까지만 들고 있고 오래된 것부터 버림 (폰 메모리) */
   class Photos {
@@ -522,5 +597,5 @@
   }
   async function prepare(doc, o) { let L = layout(doc, o); const f = await loadFonts(L); if (f.fresh) L = layout(doc, o); L.fonts = { ok: f.ok, missing: f.missing }; return L; }
 
-  window.DetailEngine = { W, THEME, FONTS, GROUP, ALIGN, CELL, orderOf, widthOf: width, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, open, wait: 10000, hidden, lines, str };
+  window.DetailEngine = { W, THEME, FONTS, GROUP, ALIGN, CELL, orderOf, styleOf, LAY, widthOf: width, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, open, wait: 10000, hidden, lines, str };
 })();
