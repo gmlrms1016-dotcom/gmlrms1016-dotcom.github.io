@@ -41,6 +41,24 @@
   const OWN = [['Detail Serif', 'serif-400i', '400', 'italic'], ['Detail Serif', 'serif-500', '500', 'normal'], ['Detail Serif', 'serif-600', '600', 'normal'], ['Detail Tab', 'tab-400', '400', 'normal'], ['Detail Tab', 'tab-700', '700', 'normal']];
   const LINKS = ['https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400&display=block', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css'];
 
+  // 골라 쓰는 글꼴: 고른 것만 받음. 영문 글꼴을 앞에 두면 영문 · 숫자는 그 글꼴로, 한글은 저절로 한글 글꼴로 나옴 (한 줄에 섞여 있어도 글자마다)
+  const G = q => 'https://fonts.googleapis.com/css2?family=' + q + '&display=block', JD = 'https://cdn.jsdelivr.net/gh/';
+  const FONTS = {
+    ko: {
+      pretendard: { n: 'Pretendard', css: 'Pretendard', href: LINKS[1] }, noto: { n: 'Noto Sans KR', css: '"Noto Sans KR"', href: G('Noto+Sans+KR:wght@300..700') }, suit: { n: 'SUIT', css: '"SUIT Variable"', href: JD + 'sun-typeface/SUIT@2.0.5/fonts/variable/woff2/SUIT-Variable.css' },
+      nanum: { n: '나눔명조', css: '"Nanum Myeongjo"', href: G('Nanum+Myeongjo:wght@400;700') }, maru: { n: '마루부리', css: '"Maru Buri"', href: JD + 'fonts-archive/MaruBuri@977eeff68d1d40bcef341f09c1f56cce1903bb8a/subsets/MaruBuri-dynamic-subset.css' }
+    },
+    en: {
+      inter: { n: 'Inter', css: 'Inter', href: G('Inter:wght@300..700') }, montserrat: { n: 'Montserrat', css: 'Montserrat', href: G('Montserrat:wght@300..700') }, bodoni: { n: 'Bodoni Moda', css: '"Bodoni Moda"', href: G('Bodoni+Moda:wght@400..700') },
+      cormorant: { n: 'Cormorant Garamond', css: '"Cormorant Garamond"', href: G('Cormorant+Garamond:wght@300..700') }, playfair: { n: 'Playfair Display', css: '"Playfair Display"', href: G('Playfair+Display:wght@400..700') }, dmsans: { n: 'DM Sans', css: '"DM Sans"', href: G('DM+Sans:wght@300..700') }
+    }
+  };
+  const PICK = [...Object.values(FONTS.ko), ...Object.values(FONTS.en)], own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null;
+  function famOf(base, ko, en) { // 자리 높이(a · d)는 원래 글꼴 것을 그대로 써서, 글꼴을 바꿔도 줄 자리가 안 흔들림
+    const K = own(FONTS.ko, ko), N = own(FONTS.en, en); if (!K && !N) return base; const key = base + '|' + (K ? ko : '') + '|' + (N ? en : ''); if (FAM[key]) return key;
+    const B = FAM[base], list = []; if (N) list.push(N.css); else if (base === 'serif') list.push('"Detail Serif"'); else if (base === 'tab' && ko === 'pretendard') list.push('"Detail Tab"'); list.push(K ? K.css : /serif$/.test(base) ? '"Noto Serif KR"' : 'Pretendard'); const need = [...list]; list.push(...B.css.split(',').filter(x => !/Detail/.test(x) && !list.includes(x)));
+    FAM[key] = { css: list.join(','), a: B.a, d: B.d, first: !!N || base === 'serif', need }; return key;   // need = 받을 글꼴 (나머지는 못 받았을 때 대신 쓰는 것)
+  }
   /* ── 두 테마 ── 글자 모양: [글꼴, 굵기, 크기, 줄 높이 배수(0=보통), 자간 em, 색, 기울임, 뒤 자간도 폭에 넣기] */
   const S = (f, wt, px, lh, ls, c, it, trail) => ({ f, wt, px, lh, ls: ls * px, c, it: !!it, trail: !!trail });
   const THEME = {
@@ -79,6 +97,23 @@
       nT: S('sans', 600, 15.5, 1.95, .02, '#ffffff'), nP: S('sans', 400, 15, 1.95, 0, '#b9bec3'), nB: S('sans', 600, 15, 1.95, 0, '#ffffff')
     }
   };
+
+  /* ── 글자 고치기 ── doc.type = { all:{…}, name:{…}, … } 안 고친 것은 원래 모양 그대로 (새로 만들지도 않음)
+   * 하나 = { ko, en: 글꼴 이름표 · k: 크기 배수 · wt: 굵기 · hex: 색 · ls: 자간에 더할 em · lh: 줄 간격 배수 · al: 'left'|'center'|'right' } */
+  const GROUP = { name: ['name'], tag: ['tag', 'tagCaps'], intro: ['intro'], chapter: ['chapter'], note: ['note'], sec: ['sec'], dlabel: ['dlabel'], dnote: ['dnote'], cname: ['cname', 'sw'], fab: ['fabK', 'fabV'], size: ['sizeT', 'sizeFab', 'em', 'th', 'td', 'sz'], gift: ['gift'], model: ['modelT', 'modelK', 'modelV'], notice: ['nT', 'nP', 'nB'] };
+  const ALIGN = ['name', 'tag', 'intro', 'note', 'sec', 'dlabel', 'dnote', 'gift'];
+  function typed(t, type) {
+    type = obj(type); const all = obj(type.all), out = { ...t }; let any = false;
+    for (const [g, keys] of Object.entries(GROUP)) {
+      const me = obj(type[g]), v = k => me[k] !== undefined && me[k] !== '' ? me[k] : g === 'notice' && k === 'hex' ? undefined : all[k], num = (k, a, b) => Number.isFinite(v(k)) ? Math.max(a, Math.min(b, v(k))) : 0;   // 전체 색은 어두운 안내 칸에는 안 씀 (안 보이게 됨)
+      const k = num('k', .5, 2.2), wt = num('wt', 100, 900), ls = num('ls', -.2, 1), lh = num('lh', .5, 3), c = hexOf(v('hex')), al = ALIGN.includes(g) && /^(left|center|right)$/.test(v('al')) ? v('al') : '', ko = v('ko'), en = v('en'); if (!own(FONTS.ko, ko) && !own(FONTS.en, en) && !k && !wt && !ls && !lh && !c && !al) continue; any = true;
+      for (const n of keys) {
+        const { m, ...st } = t[n], F = FAM[st.f], em = st.px ? st.ls / st.px : 0; st.f = famOf(st.f, ko, en); if (own(FONTS.en, en)) st.it = false; if (k) st.px = Math.round(st.px * k * 4) / 4; st.ls = (em + ls) * st.px; if (Math.abs(st.ls) < 1e-9) st.ls = 0;
+        if (lh) st.lh = (st.lh || F.a + F.d) * lh; if (wt) st.wt = n === 'nB' ? Math.max(600, wt) : wt; if (c) st.c = c; if (al) st.al = al; out[n] = st;
+      }
+    }
+    return any ? out : t;
+  }
 
   /* ── 글자 재기 ── 늘 2배 크기로 재서 반으로 나눔 (화면 크기가 달라도 줄바꿈이 같게) */
   const mctx = document.createElement('canvas').getContext('2d'); mctx.textRendering = 'optimizeLegibility';   // 이게 없으면 크롬이 명조 한글의 띄어쓰기를 좁게 잼 (본보기와 6px 차이)
@@ -144,14 +179,15 @@
 
   /* ── 칸 놓기 ── 결과는 그릴 것 목록(ops) */
   function layout(doc, opt) {
-    doc = obj(doc); const guide = !!(opt && opt.guide), theme = doc.theme === 'gray' ? 'gray' : 'beige', t = THEME[theme], P = obj(doc.photos);
+    doc = obj(doc); const guide = !!(opt && opt.guide), theme = doc.theme === 'gray' ? 'gray' : 'beige', t = typed(THEME[theme], doc.type), P = obj(doc.photos);
     const ops = [], blocks = [], cuts = []; let y = 0, prev = '';
     const rect = (x, y, w, h, c) => ops.push({ k: 'rect', x, y, w, h, c });
     const frame = (x, y, w, h, c) => ops.push({ k: 'frame', x, y, w, h, c });
     const shade = (x, y, w, h, sh) => ops.push({ k: 'shadow', x, y, w, h, sh });
     const text = (st, s, x, top) => { if (s) ops.push({ k: 'text', st, s, x, y: top + met(st).base }); };
-    const center = (st, s, cx, top) => text(st, s, cx - full(st, s) / 2, top);
-    const para = (st, a, cx, top) => { a.forEach((s, i) => center(st, s, cx, top + i * met(st).lh)); return a.length * met(st).lh; };
+    const side = (st, w, cx, box) => !box || !st.al || st.al === 'center' ? cx - w / 2 : st.al === 'left' ? cx - box / 2 : cx + box / 2 - w;   // box = 왼쪽 · 오른쪽으로 붙일 때의 폭
+    const center = (st, s, cx, top, box) => text(st, s, side(st, full(st, s), cx, box), top);
+    const para = (st, a, cx, top, box) => { a.forEach((s, i) => center(st, s, cx, top + i * met(st).lh, box)); return a.length * met(st).lh; };
     const chip = (x, y, d, c) => ops.push({ k: 'chip', x, y, d, c: hexOf(c), ring: hexOf(c) ? t.line : t.gold }), dot = c => !!hexOf(c) || guide;   // 색을 안 골랐으면 guide 일 때만 점선 동그라미
     const cut = (y, level) => cuts.push({ y, level: level || 0 });
     const block = (key, y, h, i, j) => blocks.push({ key, i, j, y, h });
@@ -164,7 +200,7 @@
       else { ops.push({ k: 'hole', x, y, w, h, c: t.gold }); center(t.modelK, '사진 자리', x + w / 2, y + h / 2 - 9); }
       return h;
     };
-    const secTitle = s => { center(t.sec, s, W / 2, y); y += met(t.sec).lh + 24; rect(410, y, 40, 1, t.bar); y += 1 + 84; };
+    const secTitle = s => { center(t.sec, s, W / 2, y, 720); y += met(t.sec).lh + 24; rect(side(t.sec, 40, W / 2, 720), y, 40, 1, t.bar); y += 1 + 84; };
     const ghost = (a, s) => a.length || !guide ? a : [s];
     const faint = (on, fn) => { const n = ops.length, r = fn(); if (on) for (let i = n; i < ops.length; i++) ops[i].dim = 1; return r; };   // 아직 안 적은 자리의 안내 글은 연하게 (미리보기에서만)
 
@@ -172,12 +208,12 @@
     {
       const top = y, st = doc.tagCaps ? t.tagCaps : t.tag, at = ops.length; y += 118; rect(W / 2 - .5, y, 1, 66, t.gold); y += 66 + 42;
       const tag = wrapAll(st, lines(doc.tag), 720), name = balance(t.name, ghost(lines(doc.name), '상품 이름'), 720), intro = wrapAll(t.intro, ghost(lines(doc.intro), '소개 글'), 720);
-      if (tag.length) { y += para(st, tag, W / 2, y); if (name.length) y += 22; }
-      y += faint(!lines(doc.name).length, () => para(t.name, name, W / 2, y));
+      if (tag.length) { y += para(st, tag, W / 2, y, 720); if (name.length) y += 22; }
+      y += faint(!lines(doc.name).length, () => para(t.name, name, W / 2, y, 720));
       if (intro.length) {
         y += 46;
-        if (t.diamond) { const x = W / 2 - 75.5; rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(410, y, 40, 1, t.ink); y += 1; }
-        y += 42; y += faint(!lines(doc.intro).length, () => para(t.intro, intro, W / 2, y));
+        if (t.diamond) { const x = side(t.intro, 151, W / 2, 720); rect(x, y + 3, 58, 1, t.gold); ops.push({ k: 'diamond', x: x + 72, y, d: 7, c: t.gold }); rect(x + 93, y + 3, 58, 1, t.gold); y += 7; } else { rect(side(t.intro, 40, W / 2, 720), y, 40, 1, t.ink); y += 1; }
+        y += 42; y += faint(!lines(doc.intro).length, () => para(t.intro, intro, W / 2, y, 720));
       }
       y += 124; const back = ops.splice(at); rect(0, top, W, y - top, t.bg2); frame(26, top + 26, W - 52, y - top - 52, t.heroFrame); ops.push(...back);
       block('hero', top, y - top); prev = 'hero';
@@ -198,10 +234,10 @@
         });
         if (ids.length) prev = 'photos';
       } else if (f.t === 'text') {
-        const own = arr(f.paras).map(lines).filter(a => a.length), ps = ghost(own, ['설명 글']).map(a => wrapAll(t.note, a, 640)); if (!ps.length) return; cut(y); y += 118;
+        const own = arr(f.paras).map(lines).filter(a => a.length), ps = ghost(own, ['설명 글']).map(a => wrapAll(t.note, a, t.note.al && t.note.al !== 'center' ? 600 : 640)); if (!ps.length) return; cut(y); y += 118;
         const lh = met(t.note).lh, h = 74 + 70 + ps.reduce((n, a) => n + a.length * lh, 0) + 32 * (ps.length - 1);
         rect(70, y, 720, h, t.bg2); frame(82, y + 12, 696, h - 24, t.cardFrame); rect(W / 2, y - 34, 1, 68, t.gold);
-        let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += faint(!own.length, () => para(t.note, a, W / 2, yy)); }); y += h + 30;
+        let yy = y + 74; ps.forEach((a, n) => { if (n) { cut(yy + 16, 2); yy += 32; } yy += faint(!own.length, () => para(t.note, a, W / 2, yy, 600)); }); y += h + 30;
         block('text', top, y - top, i); prev = 'text';
       }
     });
@@ -212,15 +248,15 @@
       if (its.length) {
         const top = y; cut(y); y += 160; secTitle('DETAIL'); const st = t.dlabel;
         its.forEach((d, n) => {
-          if (n) y += 116; cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = Math.min(pw, pw > 700 ? 760 : 640), ls = wrapAll(st, d.ls, 760), pics = has(d.id) || guide;
+          if (n) y += 116; cut(y, n ? 0 : 1); const y0 = y, pw = has(d.id) ? +P[d.id].width || W : W, w = Math.min(pw, pw > 700 ? 760 : 640), edge = Math.max(w, 640), ls = wrapAll(st, d.ls, st.al && st.al !== 'center' ? edge : 760), pics = has(d.id) || guide;
           if (/^(left|right)$/.test(d.side) && pics && d.ls.length + d.ds.length) { // 사진과 글을 나란히 (글은 왼쪽 맞춤 · 세로 가운데)
             const pw2 = pw > 700 ? 440 : 380, tw = 760 - pw2 - 40, ph = has(d.id) ? high(d.id, pw2) : pw2, a = wrapAll(st, d.ls, tw), b = wrapAll(t.dnote, d.ds, tw), th = (a.length ? a.length * met(st).lh + 17 : 0) + (a.length && b.length ? 22 : 0) + b.length * met(t.dnote).lh, h = Math.max(ph, th), px = d.side === 'left' ? 50 + tw + 40 : 50, tx = d.side === 'left' ? 50 : 50 + pw2 + 40;
             pic(d.id, px, y + (h - ph) / 2, pw2, { sh: t.shDetail, ratio: 1 }); let yy = y + (h - th) / 2;
-            if (a.length) { a.forEach((s, k) => text(st, s, tx, yy + k * met(st).lh)); yy += a.length * met(st).lh; rect(tx, yy + 16, 24, 1, t.bar); yy += 17 + (b.length ? 22 : 0); } b.forEach((s, k) => text(t.dnote, s, tx, yy + k * met(t.dnote).lh));
+            if (a.length) { const at = (st, w) => side({ al: st.al || 'left' }, w, tx + tw / 2, tw); a.forEach((s, k) => text(st, s, at(st, full(st, s)), yy + k * met(st).lh)); yy += a.length * met(st).lh; rect(at(st, 24), yy + 16, 24, 1, t.bar); yy += 17 + (b.length ? 22 : 0); } b.forEach((s, k) => text(t.dnote, s, side({ al: t.dnote.al || 'left' }, full(t.dnote, s), tx + tw / 2, tw), yy + k * met(t.dnote).lh));
             y += h; block('detail', y0, y - y0, d.i); return;
           }
           const ds = wrapAll(t.dnote, d.ds, 640), words = ls.length || ds.length;
-          const label = () => { if (ls.length) { y += para(st, ls, W / 2, y); rect(W / 2 - 12, y + 16, 24, 1, t.bar); y += 17; } if (ds.length) { if (ls.length) y += 22; y += para(t.dnote, ds, W / 2, y); } };
+          const label = () => { if (ls.length) { y += para(st, ls, W / 2, y, edge); rect(side(st, 24, W / 2, edge), y + 16, 24, 1, t.bar); y += 17; } if (ds.length) { if (ls.length) y += 22; y += para(t.dnote, ds, W / 2, y, edge); } };
           if (words && d.pos !== 'bottom') { label(); if (pics) y += 34; }
           y += pic(d.id, (W - w) / 2, y, w, { sh: t.shDetail, ratio: 1 });
           if (words && d.pos === 'bottom') { if (pics) y += 38; label(); }
@@ -300,7 +336,7 @@
     {
       const G = obj(doc.gift), ls = wrapAll(t.gift, lines(G.lines), 720);
       if (G.on && (ls.length || has(G.photo))) {
-        const top = y, at = ops.length; cut(y); y += 124; center(t.star, '★', W / 2, y); y += met(t.star).lh; if (ls.length) { y += 24; y += para(t.gift, ls, W / 2, y); }
+        const top = y, at = ops.length; cut(y); y += 124; center(t.star, '★', W / 2, y); y += met(t.star).lh; if (ls.length) { y += 24; y += para(t.gift, ls, W / 2, y, 720); }
         if (has(G.photo) || guide) { y += 58; y += pic(G.photo, 220, y, 420, { blend: 'multiply' }); }
         y += 136; const own = ops.splice(at); rect(0, top, W, y - top, t.bg2); ops.push(...own); block('gift', top, y - top);
       }
@@ -433,15 +469,21 @@
       const l = old || document.createElement('link'), end = v => { if (!v) { linked = null; l.remove(); } ok(v); }; l.addEventListener('load', () => end(true)); l.addEventListener('error', () => end(false)); if (!old) { l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } setTimeout(() => ok(false), 12000);
     })));
   }
+  const more = new Map();   // 골라 쓰는 글꼴의 CSS: 주소 → 받았는지
+  function extra(href) {
+    if (LINKS.includes(href)) return link().then(a => a[LINKS.indexOf(href)]); if (more.has(href)) return more.get(href);
+    const p = new Promise(ok => { const l = document.createElement('link'); let end = v => { end = () => { }; if (!v) { more.delete(href); l.remove(); } ok(v); }; l.rel = 'stylesheet'; l.addEventListener('load', () => end(true)); l.addEventListener('error', () => end(false)); l.href = href; document.head.appendChild(l); setTimeout(() => end(false), 12000); }); more.set(href, p); return p;
+  }
   async function loadFonts(L) {
     const want = new Map(); for (const o of L.ops) if (o.k === 'text') { const st = o.st, k = (st.it ? 'italic ' : '') + st.wt + ' 20px |' + st.f; let e = want.get(k); if (!e) want.set(k, e = new Set()); for (const c of o.s) e.add(c); }
     const css = await link(), missing = new Set(), jobs = []; let fresh = false;
+    const picked = new Map(); await Promise.all(PICK.filter(p => [...want.keys()].some(k => (FAM[k.slice(k.indexOf('|') + 1)].need || []).includes(p.css))).map(async p => picked.set(p.css, await extra(p.href))));
     for (const [k, set] of want) {
-      const [font, f] = k.split('|'), names = FAM[f].css.split(',').filter(n => /Detail|Noto Serif|Pretendard/.test(n));
+      const cutAt = k.indexOf('|'), font = k.slice(0, cutAt), f = k.slice(cutAt + 1), names = FAM[f].need || FAM[f].css.split(',').filter(n => /Detail|Noto Serif|Pretendard/.test(n)), latin = f === 'serif' || FAM[f].first;
       for (const n of names) {
         const key = font + n; let got = have.get(key); if (!got) have.set(key, got = new Set());
-        const need = [...set].filter(c => !got.has(c) && (n === '"Detail Tab"' ? /[\d.,]/.test(c) : n === '"Detail Serif"' ? c < '\u3000' : f !== 'serif' || c >= '\u1100')); if (!need.length) continue;
-        const label = n.replace(/"/g, ''), cssOk = /Detail/.test(n) || css[/Noto/.test(n) ? 0 : 1];
+        const need = [...set].filter(c => !got.has(c) && (n === '"Detail Tab"' ? /[\d.,]/.test(c) : n === '"Detail Serif"' || n === names[0] && latin ? c < '\u3000' : !latin || c >= '\u1100')); if (!need.length) continue;
+        const label = n.replace(/"/g, ''), cssOk = /Detail/.test(n) || (picked.has(n) ? picked.get(n) : css[/Noto/.test(n) ? 0 : 1]);
         jobs.push(within(document.fonts.load(font + n, need.join('')), 15000).then(r => { if (cssOk) need.forEach(c => got.add(c)); else missing.add(label); if (r.length) fresh = true; }, () => missing.add(label)));
       }
     }
@@ -449,5 +491,5 @@
   }
   async function prepare(doc, o) { let L = layout(doc, o); const f = await loadFonts(L); if (f.fresh) L = layout(doc, o); L.fonts = { ok: f.ok, missing: f.missing }; return L; }
 
-  window.DetailEngine = { W, THEME, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, open, wait: 10000, hidden, lines, str };
+  window.DetailEngine = { W, THEME, FONTS, GROUP, ALIGN, widthOf: width, layout, prepare, loadFonts, paint, render, photosIn, hit, Photos, open, wait: 10000, hidden, lines, str };
 })();

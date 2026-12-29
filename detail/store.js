@@ -24,7 +24,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 3, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 4, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -84,11 +84,17 @@
   function photoMap(v) {
     const P = {}; for (const [id, p] of Object.entries(obj(v)).slice(0, 1000)) { const w = +obj(p).w, h = +obj(p).h, width = +obj(p).width; if (!okId(id) || !(w > 0 && h > 0 && w < 1e5 && h < 1e5)) continue; P[id] = { w, h, width: width >= 80 && width <= 860 ? width : 860 }; if (okId(p.file) && p.file !== id) P[id].file = p.file; if (+p.big > w && +p.big < 1e5) P[id].big = +p.big; if (p.crop && typeof p.crop === 'object') P[id].crop = S.fitCrop(P[id], p.crop); } return P;
   }
+  // 글꼴 · 글자 모양 (engine.js 의 GROUP 과 같은 이름). 안 고친 것은 칸 자체가 없음
+  S.TYPES = ['all', 'name', 'tag', 'intro', 'chapter', 'note', 'sec', 'dlabel', 'dnote', 'cname', 'fab', 'size', 'gift', 'model', 'notice'];
+  S.normType = v => {
+    v = obj(v); const num = (x, a, b) => typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(a, Math.min(b, x)) * 1000) / 1000 : undefined;
+    return Object.fromEntries(S.TYPES.map(g => { const o = obj(v[g]), r = {}; for (const k of ['ko', 'en']) if (typeof o[k] === 'string' && /^[a-z]{2,20}$/.test(o[k])) r[k] = o[k]; if (hex(o.hex)) r.hex = hex(o.hex); if (/^(left|center|right)$/.test(o.al)) r.al = o.al; for (const [k, a, b] of [['k', .5, 2.2], ['wt', 100, 900], ['ls', -.2, 1], ['lh', .5, 3]]) { const n = num(o[k], a, b); if (n !== undefined) r[k] = n; } return [g, r]; }));
+  };
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
     const doc = {
       v: 1, id: okId(d.id) ? d.id : uid(), rev: Number.isInteger(d.rev) && d.rev > 0 ? d.rev : 0, updated: +d.updated > 0 ? +d.updated : Date.now(), theme: d.theme === 'gray' ? 'gray' : 'beige',
-      name: lines(d.name, 6), ko: str(d.ko, 60), best: [...new Set(arr(d.best, 20).filter(has))].slice(0, 4), tag: str(d.tag, 300), tagCaps: d.tagCaps === true, intro: lines(d.intro, 30),
+      name: lines(d.name, 6), ko: str(d.ko, 60), best: [...new Set(arr(d.best, 20).filter(has))].slice(0, 4), tag: str(d.tag, 300), tagCaps: d.tagCaps === true, type: S.normType(d.type), intro: lines(d.intro, 30),
       flow: arr(d.flow, 200).map(f => { f = obj(f); return f.t === 'color' ? { t: 'color', name: str(f.name, 30), hex: hex(f.hex) } : f.t === 'photos' ? { t: 'photos', ids: arr(f.ids, 500).filter(has) } : f.t === 'text' ? { t: 'text', paras: arr(f.paras, 40).map(p => lines(p)) } : null; }).filter(Boolean),
       detail: arr(d.detail, 60).map(x => ({ labels: lines(obj(x).labels, 8), desc: lines(obj(x).desc, 20), side: /^(left|right)$/.test(obj(x).side) ? obj(x).side : '', photo: pid(obj(x).photo), pos: obj(x).pos === 'bottom' ? 'bottom' : 'top' })),
       colors: { mode: C.mode === 'grid' ? 'grid' : 'card', items: arr(C.items, 60).map(c => ({ name: str(obj(c).name, 30), hex: hex(obj(c).hex), photo: pid(obj(c).photo) })) },
