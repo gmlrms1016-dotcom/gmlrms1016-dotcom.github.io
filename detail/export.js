@@ -142,7 +142,7 @@
   async function full(L, pool, o) { o = o || {}; const f = plan(L, o).full; return { name: base(o.name) + '_상세페이지.jpg', ...f, blob: await jpeg(L, pool, { ...o, ...f, top: 0, onRows: meter(o, f.height, 1)(1) }) }; }
 
   /* ══ 칸마다 나누기 ══ 칸 하나가 그림 하나. 이어 붙이면 전체와 같음 */
-  const PART = { hero: '인트로', photo: '사진', text: '설명', detail: '디테일', colors: '컬러', fabric: '원단사이즈', size: '원단사이즈', gift: '선물', model: '모델', notice: '안내' };
+  const PART = { hero: '인트로', intro: '소개', comment: '코멘트', view: '모아보기', info: '상품정보', photo: '사진', text: '설명', detail: '디테일', colors: '컬러', fabric: '원단사이즈', size: '원단사이즈', gift: '선물', model: '모델', notice: '안내' };
   function parts(L, doc, o) {
     const want = o && o.width || 1720, k = want / L.width, H = Math.ceil(L.height * k - 1e-6), P = []; let last = '';
     for (const b of L.blocks.slice().sort((a, b) => a.y - b.y || b.h - a.h)) {

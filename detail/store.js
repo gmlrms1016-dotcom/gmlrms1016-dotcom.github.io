@@ -24,7 +24,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 4, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 5, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -85,11 +85,12 @@
     const P = {}; for (const [id, p] of Object.entries(obj(v)).slice(0, 1000)) { const w = +obj(p).w, h = +obj(p).h, width = +obj(p).width; if (!okId(id) || !(w > 0 && h > 0 && w < 1e5 && h < 1e5)) continue; P[id] = { w, h, width: width >= 80 && width <= 860 ? width : 860 }; if (okId(p.file) && p.file !== id) P[id].file = p.file; if (+p.big > w && +p.big < 1e5) P[id].big = +p.big; if (p.crop && typeof p.crop === 'object') P[id].crop = S.fitCrop(P[id], p.crop); } return P;
   }
   // 글꼴 · 글자 모양 (engine.js 의 GROUP 과 같은 이름). 안 고친 것은 칸 자체가 없음
-  S.TYPES = ['all', 'name', 'tag', 'intro', 'chapter', 'note', 'sec', 'dlabel', 'dnote', 'cname', 'fab', 'size', 'gift', 'model', 'notice'];
+  S.TYPES = ['all', 'name', 'tag', 'intro', 'chapter', 'note', 'sec', 'dlabel', 'dnote', 'cname', 'fab', 'size', 'gift', 'comment', 'info', 'model', 'notice'];
   S.normType = v => {
     v = obj(v); const num = (x, a, b) => typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.max(a, Math.min(b, x)) * 1000) / 1000 : undefined;
     return Object.fromEntries(S.TYPES.map(g => { const o = obj(v[g]), r = {}; for (const k of ['ko', 'en']) if (typeof o[k] === 'string' && /^[a-z]{2,20}$/.test(o[k])) r[k] = o[k]; if (hex(o.hex)) r.hex = hex(o.hex); if (/^(left|center|right)$/.test(o.al)) r.al = o.al; for (const [k, a, b] of [['k', .5, 2.2], ['wt', 100, 900], ['ls', -.2, 1], ['lh', .5, 3]]) { const n = num(o[k], a, b); if (n !== undefined) r[k] = n; } return [g, r]; }));
   };
+  S.normLook = v => { v = obj(v); const o = { bg: { hex: hex(obj(v.bg).hex) }, soft: { hex: hex(obj(v.soft).hex) } }; for (const [k, a, b] of [['photo', 0, 120], ['sec', .3, 2], ['side', 0, 160]]) if (typeof v[k] === 'number' && Number.isFinite(v[k])) o[k] = Math.max(a, Math.min(b, v[k])); return o; };
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
     const doc = {
@@ -101,12 +102,14 @@
       fabric: pairs(d.fabric),
       size: { kind: str(Z.kind, 20), title: str(Z.title, 200), fabric: str(Z.fabric, 300), fabricAfter: Z.fabricAfter === true, head: arr(Z.head, 20).map(x => str(x, 60)), rows: arr(Z.rows, 30).map(r => [str(arr(r)[0], 40), arr(arr(r)[1], 20).map(x => str(x, 40))]) },
       gift: S.parts.gift(d.gift, pid), model: S.parts.model(d.model), notice: S.parts.notice(d.notice), photos: P,
-      off: { detail: off.detail === true, colors: off.colors === true, fabric: off.fabric === true, size: off.size === true }
+      comment: { on: obj(d.comment).on === true, lines: lines(obj(d.comment).lines) }, view: { on: obj(d.view).on === true, ids: arr(obj(d.view).ids, 200).filter(has) }, info: { on: obj(d.info).on === true, rows: pairs(obj(d.info).rows) },
+      order: [...new Set(arr(d.order, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))], look: S.normLook(d.look),
+      off: { hero: off.hero === true, intro: off.intro === true, flow: off.flow === true, detail: off.detail === true, colors: off.colors === true, fabric: off.fabric === true, size: off.size === true }
     };
     if (+d.deleted > 0) doc.deleted = +d.deleted; return doc;
   };
   const fileOf = (doc, id) => { const p = doc.photos[id]; return p ? p.file || id : null; }; S.fileOf = fileOf;
-  S.used = doc => new Set([...doc.flow.flatMap(f => f.t === 'photos' ? f.ids : []), ...doc.detail.map(d => d.photo), ...doc.colors.items.map(c => c.photo), doc.gift.photo].filter(Boolean));   // 어느 칸에든 놓인 사진
+  S.used = doc => new Set([...doc.flow.flatMap(f => f.t === 'photos' ? f.ids : []), ...doc.detail.map(d => d.photo), ...doc.colors.items.map(c => c.photo), doc.gift.photo, ...(doc.view ? doc.view.ids : [])].filter(Boolean));   // 어느 칸에든 놓인 사진
 
   /* ══ 상품 ══ */
   const chan = typeof BroadcastChannel === 'function' ? new BroadcastChannel('detail-maker') : null;
