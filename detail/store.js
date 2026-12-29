@@ -24,7 +24,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 6, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 7, PLUS = 'plus:', BIG = 'big:', BIGW = 3440;
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -93,6 +93,7 @@
   S.normLook = v => { v = obj(v); const o = { bg: { hex: hex(obj(v.bg).hex) }, soft: { hex: hex(obj(v.soft).hex) } }; for (const [k, a, b] of [['photo', 0, 120], ['sec', .3, 2], ['side', 0, 160]]) if (typeof v[k] === 'number' && Number.isFinite(v[k])) o[k] = Math.max(a, Math.min(b, v[k])); return o; };
   const word = v => typeof v === 'string' && /^[a-z]{2,20}$/.test(v) ? v : '', words = v => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => word(k) && word(x)).slice(0, 40));
   S.normStyle = v => ({ all: word(obj(v).all), by: words(obj(v).by) }); S.normLay = words;   // 모르는 이름은 엔진이 안 씀
+  S.normVoice = v => v && typeof v === 'object' && !Array.isArray(v) ? { brand: str(v.brand, 60), feel: str(v.feel, 600) } : null;   // AI 말투 (null = 이 상품에 따로 안 정함 → 늘 쓰는 것)
   const cells = v => [...new Set(arr(v, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))];
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
@@ -106,7 +107,7 @@
       size: { kind: str(Z.kind, 20), title: str(Z.title, 200), fabric: str(Z.fabric, 300), fabricAfter: Z.fabricAfter === true, head: arr(Z.head, 20).map(x => str(x, 60)), rows: arr(Z.rows, 30).map(r => [str(arr(r)[0], 40), arr(arr(r)[1], 20).map(x => str(x, 40))]) },
       gift: S.parts.gift(d.gift, pid), model: S.parts.model(d.model), notice: S.parts.notice(d.notice), photos: P,
       comment: { on: obj(d.comment).on === true, lines: lines(obj(d.comment).lines) }, view: { on: obj(d.view).on === true, ids: arr(obj(d.view).ids, 200).filter(has) }, info: { on: obj(d.info).on === true, rows: pairs(obj(d.info).rows) },
-      order: cells(d.order), look: S.normLook(d.look), style: S.normStyle(d.style), lay: S.normLay(d.lay),
+      order: cells(d.order), voice: S.normVoice(d.voice), look: S.normLook(d.look), style: S.normStyle(d.style), lay: S.normLay(d.lay),
       off: { hero: off.hero === true, intro: off.intro === true, flow: off.flow === true, detail: off.detail === true, colors: off.colors === true, fabric: off.fabric === true, size: off.size === true }
     };
     if (+d.deleted > 0) doc.deleted = +d.deleted; return doc;
@@ -135,7 +136,7 @@
     });
     if (r.rev) { doc.rev = r.rev; undraft(doc.id, snap); tell({ kind: 'doc', id: doc.id, rev: r.rev }); } return r;
   };
-  S.purge = async id => { await tx(['docs', 'thumbs', 'meta'], 'readwrite', async o => { await o.docs.del(id); await o.meta.del(PLUS + id); await o.thumbs.del(id); }); undraft(id); tell({ kind: 'doc', id }); };
+  S.purge = async id => { await tx(['docs', 'thumbs', 'meta'], 'readwrite', async o => { await o.docs.del(id); await o.meta.del(PLUS + id); await o.meta.del('ai:' + id); await o.thumbs.del(id); }); undraft(id); tell({ kind: 'doc', id }); };
 
   /* ══ 치는 대로 적어 두기 ══ */
   const same = (a, b) => { const k = d => JSON.stringify({ ...d, rev: 0, updated: 0, n: 0 }); return k(a) === k(b); };
@@ -216,7 +217,14 @@
   S.setShop = async v => { await tx(['meta'], 'readwrite', o => o.meta.put('shop', JSON.parse(JSON.stringify(v)))); tell({ kind: 'shop' }); };
   /* ══ 내 스타일(프리셋) ══ meta 의 'presets' = {first:새 상품에 늘 입힐 것, list:[{id, name, at, p:모양}]}. 상품과 따로 둬서 옛 판 창이 못 건드림. 사진 · 글은 안 들어감 */
   const OFFS = ['hero', 'intro', 'flow', 'detail', 'colors', 'fabric', 'size'], ONS = ['comment', 'view', 'info', 'gift', 'model', 'notice'];
-  S.normForm = v => { v = obj(v); const o = obj(v.off), n = obj(v.on); return { theme: v.theme === 'gray' ? 'gray' : 'beige', style: S.normStyle(v.style), lay: S.normLay(v.lay), grid: v.grid === true, type: S.normType(v.type), caps: v.caps === true, look: S.normLook(v.look), order: cells(v.order), off: Object.fromEntries(OFFS.map(k => [k, o[k] === true])), on: Object.fromEntries(ONS.map(k => [k, n[k] === true])) }; };
+  S.normForm = v => { v = obj(v); const o = obj(v.off), n = obj(v.on); return { theme: v.theme === 'gray' ? 'gray' : 'beige', style: S.normStyle(v.style), lay: S.normLay(v.lay), grid: v.grid === true, type: S.normType(v.type), caps: v.caps === true, look: S.normLook(v.look), order: cells(v.order), off: Object.fromEntries(OFFS.map(k => [k, o[k] === true])), on: Object.fromEntries(ONS.map(k => [k, n[k] === true])), voice: S.normVoice(v.voice) }; };
+  S.voice = async () => S.normVoice(await tx(['meta'], 'readonly', o => o.meta.get('voice')));
+  S.setVoice = async v => { v = S.normVoice(v); await tx(['meta'], 'readwrite', o => v ? o.meta.put('voice', v) : o.meta.del('voice')); tell({ kind: 'shop' }); };
+  // AI 에게 물어본 때의 번호와 붙인 답 (상품마다 · 되돌리기와 상관없음 · 보관 파일에는 안 들어감)
+  const ids = v => arr(v, 400).map(x => typeof x === 'string' ? x.slice(0, 80) : '');
+  S.normAi = v => { v = obj(v); const n = obj(v.snap), got = {}; for (const [k, a] of Object.entries(obj(v.got)).slice(0, 200)) if (/^(name|intro|(color|say|detail)\.\d{1,3})$/.test(k)) got[k] = arr(a, 10).map(p => arr(p, 8).map(x => str(x, 200))).filter(p => p.length); return v.snap ? { snap: { cols: arr(n.cols, 60).map(c => ({ id: str(obj(c).id, 80), name: str(obj(c).name, 80) })), dets: ids(n.dets), num: ids(n.num) }, got, hint: str(v.hint, 80) } : null; };
+  S.ai = async id => S.normAi(await tx(['meta'], 'readonly', o => o.meta.get('ai:' + id)));
+  S.setAi = (id, v) => tx(['meta'], 'readwrite', o => o.meta.put('ai:' + id, S.normAi(JSON.parse(JSON.stringify(v)))));
   S.MAXPRE = 40;
   S.normPresets = v => { const seen = new Set(), list = arr(obj(v).list, S.MAXPRE).filter(x => okId(obj(x).id) && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, name: str(x.name, 40).trim() || '내 스타일', at: +x.at > 0 ? +x.at : 1, p: S.normForm(x.p) })); return { first: seen.has(obj(v).first) ? v.first : '', list }; };
   S.presets = async () => S.normPresets(await tx(['meta'], 'readonly', o => o.meta.get('presets')));
@@ -229,7 +237,7 @@
     let b; try { b = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); } catch (e) { throw fail('BadLink', '주소가 잘림'); }
     if (m[1] === 'z') { if (typeof DecompressionStream !== 'function') throw fail('OldBrowser', '옛 브라우저'); b = await inflate(new Blob([b]), 2e5); }
     let v; try { v = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch (e) { throw fail('BadLink', '주소가 잘림'); }
-    const s = S.normShop(v); if (s.gift) s.gift.photo = null; if (!['gift', 'model', 'notice'].some(k => s[k] && s[k].on)) throw fail('BadLink', '내용이 없음'); return s;
+    const s = S.normShop(v); if (s.gift) s.gift.photo = null; s.voice = S.normVoice(v.voice); if (!s.voice && !['gift', 'model', 'notice'].some(k => s[k] && s[k].on)) throw fail('BadLink', '내용이 없음'); return s;
   };
   async function inflate(blob, max) { // 너무 크게 불어나는 자료는 중간에 멈춤
     const r = blob.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = []; let n = 0;
