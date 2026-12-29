@@ -93,6 +93,7 @@
   S.normLook = v => { v = obj(v); const o = { bg: { hex: hex(obj(v.bg).hex) }, soft: { hex: hex(obj(v.soft).hex) } }; for (const [k, a, b] of [['photo', 0, 120], ['sec', .3, 2], ['side', 0, 160]]) if (typeof v[k] === 'number' && Number.isFinite(v[k])) o[k] = Math.max(a, Math.min(b, v[k])); return o; };
   const word = v => typeof v === 'string' && /^[a-z]{2,20}$/.test(v) ? v : '', words = v => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => word(k) && word(x)).slice(0, 40));
   S.normStyle = v => ({ all: word(obj(v).all), by: words(obj(v).by) }); S.normLay = words;   // 모르는 이름은 엔진이 안 씀
+  const cells = v => [...new Set(arr(v, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))];
   S.norm = d => {
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
     const doc = {
@@ -105,7 +106,7 @@
       size: { kind: str(Z.kind, 20), title: str(Z.title, 200), fabric: str(Z.fabric, 300), fabricAfter: Z.fabricAfter === true, head: arr(Z.head, 20).map(x => str(x, 60)), rows: arr(Z.rows, 30).map(r => [str(arr(r)[0], 40), arr(arr(r)[1], 20).map(x => str(x, 40))]) },
       gift: S.parts.gift(d.gift, pid), model: S.parts.model(d.model), notice: S.parts.notice(d.notice), photos: P,
       comment: { on: obj(d.comment).on === true, lines: lines(obj(d.comment).lines) }, view: { on: obj(d.view).on === true, ids: arr(obj(d.view).ids, 200).filter(has) }, info: { on: obj(d.info).on === true, rows: pairs(obj(d.info).rows) },
-      order: [...new Set(arr(d.order, 40).filter(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k)))], look: S.normLook(d.look), style: S.normStyle(d.style), lay: S.normLay(d.lay),
+      order: cells(d.order), look: S.normLook(d.look), style: S.normStyle(d.style), lay: S.normLay(d.lay),
       off: { hero: off.hero === true, intro: off.intro === true, flow: off.flow === true, detail: off.detail === true, colors: off.colors === true, fabric: off.fabric === true, size: off.size === true }
     };
     if (+d.deleted > 0) doc.deleted = +d.deleted; return doc;
@@ -213,6 +214,15 @@
   S.normShop = v => { v = obj(v); const o = { by: {} }; for (const k of ['gift', 'model', 'notice']) { if (v[k] && typeof v[k] === 'object') o[k] = S.parts[k](v[k]); if (okId(obj(v.by)[k])) o.by[k] = v.by[k]; } const p = obj(obj(v.gift).photo); if (o.gift && okId(p.file) && p.w > 0 && p.h > 0) { o.gift.photo = { file: p.file, w: +p.w, h: +p.h }; if (+p.big > p.w) o.gift.photo.big = +p.big; if (p.crop) o.gift.photo.crop = S.fitCrop(o.gift.photo, p.crop); } return o; };
   S.shop = async () => S.normShop(await tx(['meta'], 'readonly', o => o.meta.get('shop')));
   S.setShop = async v => { await tx(['meta'], 'readwrite', o => o.meta.put('shop', JSON.parse(JSON.stringify(v)))); tell({ kind: 'shop' }); };
+  /* ══ 내 스타일(프리셋) ══ meta 의 'presets' = {first:새 상품에 늘 입힐 것, list:[{id, name, at, p:모양}]}. 상품과 따로 둬서 옛 판 창이 못 건드림. 사진 · 글은 안 들어감 */
+  const OFFS = ['hero', 'intro', 'flow', 'detail', 'colors', 'fabric', 'size'], ONS = ['comment', 'view', 'info', 'gift', 'model', 'notice'];
+  S.normForm = v => { v = obj(v); const o = obj(v.off), n = obj(v.on); return { theme: v.theme === 'gray' ? 'gray' : 'beige', style: S.normStyle(v.style), lay: S.normLay(v.lay), grid: v.grid === true, type: S.normType(v.type), caps: v.caps === true, look: S.normLook(v.look), order: cells(v.order), off: Object.fromEntries(OFFS.map(k => [k, o[k] === true])), on: Object.fromEntries(ONS.map(k => [k, n[k] === true])) }; };
+  S.MAXPRE = 40;
+  S.normPresets = v => { const seen = new Set(), list = arr(obj(v).list, S.MAXPRE).filter(x => okId(obj(x).id) && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, name: str(x.name, 40).trim() || '내 스타일', at: +x.at > 0 ? +x.at : 1, p: S.normForm(x.p) })); return { first: seen.has(obj(v).first) ? v.first : '', list }; };
+  S.presets = async () => S.normPresets(await tx(['meta'], 'readonly', o => o.meta.get('presets')));
+  S.editPresets = async fn => { const r = await tx(['meta'], 'readwrite', async o => { const v = S.normPresets(await o.meta.get('presets')), n = S.normPresets(fn(v) || v); await o.meta.put('presets', n); return n; }); tell({ kind: 'shop' }); return r; };   // 읽고 고치고 쓰기를 한 번에 (두 창이 같이 저장해도 안 덮음)
+  // 보관 파일에서 온 것 합치기: 없던 것은 더하고, 같은 것은 나중에 고친 쪽
+  S.mergePresets = async got => { let n = 0; got = S.normPresets(got); if (!got.list.length) return { n, r: null }; const r = await S.editPresets(v => { n = 0; for (const x of got.list) { const i = v.list.findIndex(y => y.id === x.id); if (i < 0) { if (v.list.length < S.MAXPRE) { v.list.push(x); n++; } } else if (x.at > v.list[i].at) { v.list[i] = x; n++; } } if (!v.first) v.first = got.first; return v; }); return { n, r }; };
   // 가게 전용 링크 #shop=… : z=눌러 담은 글(deflate) · j=그냥 글. base64url
   S.readShopLink = async hash => {
     const m = /^#shop=([zj])([A-Za-z0-9_-]{4,60000})$/.exec(hash); if (!m) throw fail('BadLink', '주소가 잘림');
@@ -228,9 +238,9 @@
   }
 
   /* ══ 파일로 내보내기 · 불러오기 ══ zip 안에 detail.json + photos/<id>.jpg */
-  S.pack = async (docs, onStep, signal) => {
+  S.pack = async (docs, onStep, signal, presets) => {
     const files = [], ids = new Set(), lost = []; docs = docs.map(d => { d = JSON.parse(JSON.stringify(d)); const u = S.used(d); for (const id of Object.keys(d.photos)) if (!u.has(id)) delete d.photos[id]; delete d.deleted; for (const id of Object.keys(d.photos)) ids.add(fileOf(d, id)); return d; });
-    files.push({ name: 'detail.json', blob: new Blob([JSON.stringify({ app: 'detail-maker', v: 1, at: Date.now(), docs })], { type: 'application/json' }) }); let n = 0;
+    files.push({ name: 'detail.json', blob: new Blob([JSON.stringify({ app: 'detail-maker', v: 1, at: Date.now(), docs, ...(presets && presets.list.length && { presets }) })], { type: 'application/json' }) }); let n = 0;
     for (const id of ids) { if (signal && signal.aborted) throw fail('AbortError', '취소'); const b = await S.photo(id); if (b) files.push({ name: 'photos/' + id + '.jpg', blob: b }); else lost.push(id); if (docs.some(d => Object.keys(d.photos).some(k => d.photos[k].crop && fileOf(d, k) === id))) { const g = await S.big(id); if (g) files.push({ name: 'big/' + id + '.jpg', blob: g }); } if (onStep) onStep(++n, ids.size); }
     return { blob: await window.DetailExport.zip(files), lost: lost.length };
   };
@@ -246,7 +256,7 @@
   S.peek = async file => { // 안에 무엇이 들었는지만 (아직 저장 안 함)
     const z = await unzip(file), j = z.get('detail.json'); if (!j) throw fail('NotBackup', '보관 파일이 아님');
     let v; try { v = JSON.parse(await (await j(2e7)).text()); } catch (e) { throw fail('NotBackup', '글을 못 읽음'); } if (obj(v).app !== 'detail-maker') throw fail('NotBackup', '보관 파일이 아님');
-    const docs = arr(v.docs, 500).map(S.norm); docs.forEach(d => { d.rev = 0; delete d.deleted; }); if (!docs.length) throw fail('NotBackup', '상품이 없음'); return { docs, zip: z };
+    const docs = arr(v.docs, 500).map(S.norm); docs.forEach(d => { d.rev = 0; delete d.deleted; }); if (!docs.length) throw fail('NotBackup', '상품이 없음'); return { docs, zip: z, presets: S.normPresets(v.presets) };
   };
   // 상품 하나 넣기. how: 'new' = 새 상품으로 · 'over' = 있던 것은 지운 상품으로 옮기고 그 자리에
   S.bring = async (doc, zip, how, onStep) => {
