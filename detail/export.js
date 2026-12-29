@@ -7,8 +7,12 @@
  *   X.plan(L, { width:1720 | 860, maxPiece:6000 })
  *       → { width, scale, height, pieces:[{top, height, forced}], full:{width, height, scale, shrunk} }   그리기 전에 장수 · 크기 보여 주기용
  *         forced:true = 사진 한 장이 6,000px 보다 길어서 어쩔 수 없이 사진 중간을 자른 조각 · shrunk:true = 너무 길어 폭을 줄인 전체본
- *   await X.pieces(L, pool, opt) → [{ name:'상품이름_01.jpg', blob, width, height }…]
- *   await X.full(L, pool, opt)   → { name:'상품이름_전체.jpg', blob, width, height, shrunk }
+ *   await X.pieces(L, pool, opt) → [{ name:'상품이름_상세페이지_1.jpg', blob, width, height }…]   한 장뿐이면 번호 없이
+ *   await X.full(L, pool, opt)   → { name:'상품이름_상세페이지.jpg', blob, width, height, shrunk }
+ *   X.parts(L, doc, {width})     → [{ label:'인트로', top, height, width, scale, shrunk }…]   칸마다 나누기 (컬러는 컬러마다)
+ *   await X.sections(L, pool, doc, opt) → [{ name:'상품이름_섹션_1_인트로.jpg', blob, width, height, shrunk }…]
+ *   await X.photos([{id, name}…], opt)  → [{ name, blob, width, height }…]   넣은 사진 그대로 (opt.get = id → Blob · width 860 이면 줄임)
+ *   X.base('한글 이름') → '한글이름'   파일 이름 앞부분 (띄어쓰기 없이) · 번호 앞에 0 을 안 붙임
  *   await X.zip(files)           → zip Blob (이름은 UTF-8 · 윈도우에서도 한글이 안 깨짐)
  *   opt = { name:'상품이름', width:1720, maxPiece:6000, quality:92, signal:AbortSignal, onProgress:({done, total, ratio, index, count})=>{} }
  *       done · total = 줄(픽셀) 수, index · count = 지금 몇 번째 장 / 모두 몇 장
@@ -128,13 +132,51 @@
   }
 
   const clean = s => (String(s || '').normalize('NFC').replace(/[\u0000-\u001f<>:"/\\|?*\u007f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').match(/^[^]{0,60}/u)[0].replace(/[. ]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d)$/i, '$1_')) || '상세페이지';   // 이모지가 반으로 안 잘리게 글자 단위로 60자
+  const tight = s => clean(String(s || '').replace(/\s+/g, '')).replace(/\s+/g, ''), base = s => String(s || '').trim() ? tight(s) : '상품';   // 파일 이름에는 띄어쓰기 없음
   const meter = (o, total, count) => { let done = 0; return index => h => { done += h; if (o.onProgress) o.onProgress({ done, total, ratio: done / total, index, count }); }; };
   async function pieces(L, pool, o) {
-    o = o || {}; const p = plan(L, o), tick = meter(o, p.height, p.pieces.length), out = [], d = Math.max(2, String(p.pieces.length).length);
-    for (const [i, c] of p.pieces.entries()) out.push({ name: clean(o.name) + '_' + String(i + 1).padStart(d, '0') + '.jpg', width: p.width, height: c.height, forced: c.forced, blob: await jpeg(L, pool, { ...o, scale: p.scale, width: p.width, top: c.top, height: c.height, onRows: tick(i + 1) }) });
+    o = o || {}; const p = plan(L, o), tick = meter(o, p.height, p.pieces.length), out = [], many = p.pieces.length > 1;
+    for (const [i, c] of p.pieces.entries()) out.push({ name: base(o.name) + '_상세페이지' + (many ? '_' + (i + 1) : '') + '.jpg', width: p.width, height: c.height, forced: c.forced, blob: await jpeg(L, pool, { ...o, scale: p.scale, width: p.width, top: c.top, height: c.height, onRows: tick(i + 1) }) });
     return out;
   }
-  async function full(L, pool, o) { o = o || {}; const f = plan(L, o).full; return { name: clean(o.name) + '_전체.jpg', ...f, blob: await jpeg(L, pool, { ...o, ...f, top: 0, onRows: meter(o, f.height, 1)(1) }) }; }
+  async function full(L, pool, o) { o = o || {}; const f = plan(L, o).full; return { name: base(o.name) + '_상세페이지.jpg', ...f, blob: await jpeg(L, pool, { ...o, ...f, top: 0, onRows: meter(o, f.height, 1)(1) }) }; }
+
+  /* ══ 칸마다 나누기 ══ 칸 하나가 그림 하나. 이어 붙이면 전체와 같음 */
+  const PART = { hero: '인트로', photo: '사진', text: '설명', detail: '디테일', colors: '컬러', fabric: '원단사이즈', size: '원단사이즈', gift: '선물', model: '모델', notice: '안내' };
+  function parts(L, doc, o) {
+    const want = o && o.width || 1720, k = want / L.width, H = Math.ceil(L.height * k - 1e-6), P = []; let last = '';
+    for (const b of L.blocks.slice().sort((a, b) => a.y - b.y || b.h - a.h)) {
+      const flow = b.key === 'photo' || b.key === 'text', now = b.key === 'color' ? 'c' + b.i : flow && /^[cf]/.test(last) ? last : flow ? 'f' : 's' + PART[b.key]; if (now === last) continue; last = now;
+      P.push({ label: b.key === 'color' ? tight((doc.flow[b.i] || {}).name || '컬러') : PART[b.key], top: P.length ? Math.round(b.y * k) : 0 });
+    }
+    return P.map((p, i) => { const height = (i + 1 < P.length ? P[i + 1].top : H) - p.top; if (height <= 65500) return { ...p, height, width: want, scale: k, shrunk: false }; const width = Math.floor(65500 / height * want), s = width / L.width; return { ...p, top: Math.round(p.top / k * s), height: Math.min(65500, Math.round(height / k * s)), width, scale: s, shrunk: true }; });
+  }
+  async function sections(L, pool, doc, o) {
+    const P = parts(L, doc, o), tick = meter(o, P.reduce((n, p) => n + p.height, 0), P.length), out = [];
+    for (const [i, p] of P.entries()) out.push({ name: `${base(o.name)}_섹션_${i + 1}_${p.label}.jpg`, width: p.width, height: p.height, shrunk: p.shrunk, blob: await jpeg(L, pool, { ...o, scale: p.scale, width: p.width, top: p.top, height: p.height, onRows: tick(i + 1) }) });
+    return out;
+  }
+
+  /* ══ 사진만 ══ 보관한 사진을 그대로 내줌 (다시 만들지 않으니 색 · 화질이 그대로). 가로 860 을 고르면 줄임 */
+  async function photos(list, o) {
+    const out = [], done = new Map();
+    for (const [i, f] of list.entries()) {
+      stop(o.signal); let r = done.get(f.id);
+      if (!r) {
+        const b = await o.get(f.id), im = b && await root.DetailEngine.open(b).catch(() => null); if (!im) { const e = new Error('사진을 읽지 못함'); e.name = 'PhotoError'; e.ids = [f.id]; throw e; }
+        try {
+          const w = im.im.naturalWidth, h = im.im.naturalHeight; r = { blob: b, width: w, height: h };
+          if (o.width && w > o.width) {
+            const c = document.createElement('canvas'), x = c.getContext('2d', { alpha: false }); c.width = o.width; c.height = Math.max(1, Math.round(h * o.width / w)); x.imageSmoothingQuality = 'high'; x.drawImage(im.im, 0, 0, c.width, c.height);
+            r = { width: c.width, height: c.height, blob: await new Promise((ok, no) => c.toBlob(v => v ? ok(v) : no(Error('메모리 부족')), 'image/jpeg', .92)) }; c.width = c.height = 0;
+          }
+        } finally { im.close(); }
+        done.set(f.id, r);
+      }
+      out.push({ ...r, name: f.name }); if (o.onProgress) o.onProgress({ ratio: (i + 1) / list.length, index: i + 1, count: list.length });
+    }
+    stop(o.signal); return out;
+  }
 
   /* ══ zip ══ (압축 없이 묶기 — JPG 는 더 안 줄어듦) */
   let crcT = null;
@@ -152,5 +194,5 @@
     return new Blob([...parts, ...cen, e], { type: 'application/zip' });
   }
 
-  root.DetailExport = { plan, jpeg, pieces, full, zip, clean };
+  root.DetailExport = { plan, jpeg, pieces, full, parts, sections, photos, zip, clean, base, tight };
 })(typeof window !== 'undefined' ? window : self);

@@ -9,6 +9,11 @@
  *   doc.off = {detail, colors, fabric, size}  true 면 그 칸을 안 씀 (적은 것은 그대로 남음)
  *   doc.photos[id].file = 사진 알맹이 id       같은 사진을 다른 칸에서 또 쓸 때 (없으면 id 가 곧 알맹이 id)
  *   doc.size.kind = 옷 종류
+ *   doc.ko = 한글 이름 (파일 이름에만 씀) · doc.best = 대표로 고른 사진 id (고른 순서 · 4장까지)
+ *
+ * 자료에 새 칸을 더할 때: S.norm 에 넣고 SHAPE 를 하나 올림. 옛 판이 열린 창은 모르는 칸을 지우고 저장하므로,
+ *   저장할 때마다 meta 의 plus:<상품 id> 에 한 벌 더 두고(n = SHAPE), 읽을 때 n 이 낮거나 없으면(옛 판이 적은 것) 빠진 칸만 거기서 되살림.
+ *   그래서 새 칸은 늘 「없어도 되는 칸」 이어야 하고, 옛 칸의 뜻을 바꾸면 안 됨.
  *
  * 쓴 것이 안 날아가게: 글자를 칠 때마다 S.draft(doc) 가 localStorage 에 바로 적고(동기), 조금 뒤 S.save(doc) 가 IndexedDB 에 넣으면 지움.
  *   화면이 갑자기 꺼지면 다음에 열 때 S.recover() 가 그 글을 되살림.
@@ -16,7 +21,7 @@
  */
 (function () {
   'use strict';
-  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.';
+  const NAME = 'detail-maker', STORES = ['docs', 'photos', 'small', 'thumbs', 'meta'], WIDE = 1720, DRAFT = 'detail.draft.', SHAPE = 1, PLUS = 'plus:';
   const S = { ok: true, why: '' };
   const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, x => (x % 36).toString(36)).join('') + Date.now().toString(36); };
   const TAB = (() => { try { let t = sessionStorage.getItem('detail.tab'); if (!t) sessionStorage.setItem('detail.tab', t = uid()); return t; } catch (e) { return uid(); } })();
@@ -73,7 +78,7 @@
     d = obj(d); const P = photoMap(d.photos), has = id => okId(id) && Object.prototype.hasOwnProperty.call(P, id), pid = id => has(id) ? id : null, Z = obj(d.size), C = obj(d.colors), off = obj(d.off);
     const doc = {
       v: 1, id: okId(d.id) ? d.id : uid(), rev: Number.isInteger(d.rev) && d.rev > 0 ? d.rev : 0, updated: +d.updated > 0 ? +d.updated : Date.now(), theme: d.theme === 'gray' ? 'gray' : 'beige',
-      name: lines(d.name, 6), tag: str(d.tag, 300), tagCaps: d.tagCaps === true, intro: lines(d.intro, 30),
+      name: lines(d.name, 6), ko: str(d.ko, 60), best: [...new Set(arr(d.best, 20).filter(has))].slice(0, 4), tag: str(d.tag, 300), tagCaps: d.tagCaps === true, intro: lines(d.intro, 30),
       flow: arr(d.flow, 200).map(f => { f = obj(f); return f.t === 'color' ? { t: 'color', name: str(f.name, 30), hex: hex(f.hex) } : f.t === 'photos' ? { t: 'photos', ids: arr(f.ids, 500).filter(has) } : f.t === 'text' ? { t: 'text', paras: arr(f.paras, 40).map(p => lines(p)) } : null; }).filter(Boolean),
       detail: arr(d.detail, 60).map(x => ({ labels: lines(obj(x).labels, 8), photo: pid(obj(x).photo), pos: obj(x).pos === 'bottom' ? 'bottom' : 'top' })),
       colors: { mode: C.mode === 'grid' ? 'grid' : 'card', items: arr(C.items, 60).map(c => ({ name: str(obj(c).name, 30), hex: hex(obj(c).hex), photo: pid(obj(c).photo) })) },
@@ -91,21 +96,29 @@
   const chan = typeof BroadcastChannel === 'function' ? new BroadcastChannel('detail-maker') : null;
   S.onOther = f => { if (chan) chan.onmessage = e => { const m = obj(e.data); f({ kind: str(m.kind, 20), id: okId(m.id) ? m.id : '', rev: +m.rev || 0 }); }; };
   const tell = m => { try { chan && chan.postMessage(m); } catch (e) { } };
-  S.docs = async () => (await tx(['docs'], 'readonly', o => o.docs.all())).map(S.norm).sort((a, b) => b.updated - a.updated);
-  S.doc = async id => { const d = await tx(['docs'], 'readonly', o => o.docs.get(id)); return d ? S.norm(d) : null; };
+  // 옛 판이 적은 a 에, 새 판이 마지막으로 적은 b 에서 빠진 칸만 되살림 (a 에 있는 값은 안 건드림)
+  function graft(a, b) {
+    if (Array.isArray(a)) return Array.isArray(b) ? a.map((x, i) => x && typeof x === 'object' ? graft(x, twin(x, b, i, a.length)) : x) : a; if (!a || typeof a !== 'object' || !b || typeof b !== 'object' || Array.isArray(b)) return a;
+    const o = { ...a }; for (const k of Object.keys(b)) if (Object.prototype.hasOwnProperty.call(a, k)) o[k] = graft(a[k], b[k]); else if (k !== 'deleted') o[k] = b[k]; return o;
+  }
+  const twin = (x, b, i, n) => { const eq = y => y && typeof y === 'object' && Object.keys(x).every(k => JSON.stringify(x[k]) === JSON.stringify(y[k])); return eq(b[i]) ? b[i] : b.find(eq) || (b.length === n ? b[i] : null); };   // 같은 내용의 짝 → 없으면 같은 자리
+  const old = d => !(+obj(d).n >= SHAPE), heal = async (d, o) => { if (!d || !old(d)) return d; const p = await o.meta.get(PLUS + d.id); return p ? graft(d, p) : d; };
+  S.docs = async () => (await tx(['docs', 'meta'], 'readonly', async o => { const out = []; for (const d of await o.docs.all()) out.push(await heal(d, o)); return out; })).map(S.norm).sort((a, b) => b.updated - a.updated);
+  S.doc = async id => { const d = await tx(['docs', 'meta'], 'readonly', async o => heal(await o.docs.get(id), o)); return d ? S.norm(d) : null; };
   S.save = async doc => { // doc.rev = 내가 마지막으로 본 번호. 그 사이 다른 창이 저장했으면 {clash:true}
-    const snap = JSON.parse(JSON.stringify(doc)), r = await tx(['docs'], 'readwrite', async o => {
+    const snap = JSON.parse(JSON.stringify(doc)), r = await tx(['docs', 'meta'], 'readwrite', async o => {
       const cur = await o.docs.get(doc.id); if (cur && (cur.rev || 0) !== doc.rev) return { clash: true };
-      snap.rev = doc.rev + 1; await o.docs.put(doc.id, snap); return { rev: snap.rev };
+      snap.rev = doc.rev + 1; snap.n = SHAPE; await o.docs.put(doc.id, snap); const p = await o.meta.get(PLUS + doc.id); if (!(obj(p).n > SHAPE)) await o.meta.put(PLUS + doc.id, snap);   // 더 새 판이 적어 둔 것은 안 덮음
+      return { rev: snap.rev };
     });
     if (r.rev) { doc.rev = r.rev; undraft(doc.id, snap); tell({ kind: 'doc', id: doc.id, rev: r.rev }); } return r;
   };
-  S.purge = async id => { await tx(['docs', 'thumbs'], 'readwrite', async o => { await o.docs.del(id); await o.thumbs.del(id); }); undraft(id); tell({ kind: 'doc', id }); };
+  S.purge = async id => { await tx(['docs', 'thumbs', 'meta'], 'readwrite', async o => { await o.docs.del(id); await o.meta.del(PLUS + id); await o.thumbs.del(id); }); undraft(id); tell({ kind: 'doc', id }); };
 
   /* ══ 치는 대로 적어 두기 ══ */
-  const same = (a, b) => { const k = d => JSON.stringify({ ...d, rev: 0, updated: 0 }); return k(a) === k(b); };
+  const same = (a, b) => { const k = d => JSON.stringify({ ...d, rev: 0, updated: 0, n: 0 }); return k(a) === k(b); };
   S.same = same;
-  S.draft = doc => { try { localStorage.setItem(DRAFT + doc.id, JSON.stringify({ tab: TAB, at: Date.now(), doc })); } catch (e) { } };
+  S.draft = doc => { try { localStorage.setItem(DRAFT + doc.id, JSON.stringify({ tab: TAB, at: Date.now(), n: SHAPE, doc })); } catch (e) { } };
   function undraft(id, saved) { try { const raw = localStorage.getItem(DRAFT + id); if (!raw) return; if (saved) { const x = JSON.parse(raw); if (!same(x.doc, saved)) { if (x.tab === TAB) { x.doc.rev = saved.rev; localStorage.setItem(DRAFT + id, JSON.stringify(x)); } return; } } localStorage.removeItem(DRAFT + id); } catch (e) { } }
   S.undraft = id => { try { const x = JSON.parse(localStorage.getItem(DRAFT + id)); if (x && x.tab === TAB) localStorage.removeItem(DRAFT + id); } catch (e) { } };   // 이 창이 적어 둔 것만 지움
   S.recover = async () => { // 저장이 끝나기 전에 꺼진 글 되살리기 → 되살린 상품 id 들
@@ -113,7 +126,7 @@
     for (const k of keys) {
       try {
         const x = JSON.parse(localStorage.getItem(k)); if (x.tab !== TAB && Date.now() - x.at < 5000) continue;   // 지금 다른 창에서 쓰는 중
-        const d = S.norm(x.doc), cur = await S.doc(d.id); if (cur && same(cur, d)) { localStorage.removeItem(k); continue; }
+        const d = S.norm(await tx(['meta'], 'readonly', o => heal({ ...obj(x.doc), n: x.n }, o))), cur = await S.doc(d.id); if (cur && same(cur, d)) { localStorage.removeItem(k); continue; }
         if (cur && cur.rev !== d.rev) { if (cur.updated >= d.updated) { localStorage.removeItem(k); continue; } d.id = uid(); d.rev = 0; }   // 다른 창이 먼저 저장했으면 덮지 않고 따로
         await S.save(d); localStorage.removeItem(k); back.push(d.id);
       } catch (e) { if (S.full(e)) break; }
@@ -211,7 +224,7 @@
       } catch (e) { if (S.full(e)) throw e; bad.push(f); } else bad.push(f); if (onStep) onStep(++n, files.length);
     }
     const d = S.norm(doc), gone = id => { const f = fileOf(d, id); return !map.has(f); };
-    for (const f of d.flow) if (f.t === 'photos') f.ids = f.ids.filter(id => !gone(id)); for (const x of [...d.detail, ...d.colors.items, d.gift]) if (x.photo && gone(x.photo)) x.photo = null;
+    for (const f of d.flow) if (f.t === 'photos') f.ids = f.ids.filter(id => !gone(id)); d.best = d.best.filter(id => !gone(id)); for (const x of [...d.detail, ...d.colors.items, d.gift]) if (x.photo && gone(x.photo)) x.photo = null;
     for (const id of Object.keys(d.photos)) { if (gone(id)) delete d.photos[id]; else { const f = map.get(fileOf(d, id)); if (f === id) delete d.photos[id].file; else d.photos[id].file = f; } }
     const old = await S.doc(d.id); d.rev = 0;
     if (old && how === 'over') { const o = { ...old, id: uid(), rev: 0, deleted: Date.now() }; await S.save(o); const t = await S.thumb(old.id); if (t) await S.setThumb(o.id, t); d.rev = old.rev; } else if (old) d.id = uid();
