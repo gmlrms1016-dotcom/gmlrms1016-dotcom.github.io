@@ -222,7 +222,8 @@
   S.setVoice = async v => { v = S.normVoice(v); await tx(['meta'], 'readwrite', o => v ? o.meta.put('voice', v) : o.meta.del('voice')); tell({ kind: 'shop' }); };
   // AI 에게 물어본 때의 번호와 붙인 답 (상품마다 · 되돌리기와 상관없음 · 보관 파일에는 안 들어감)
   const ids = v => arr(v, 400).map(x => typeof x === 'string' ? x.slice(0, 80) : '');
-  S.normAi = v => { v = obj(v); const n = obj(v.snap), got = {}; for (const [k, a] of Object.entries(obj(v.got)).slice(0, 200)) if (/^(name|intro|(color|say|detail)\.\d{1,3})$/.test(k)) got[k] = arr(a, 10).map(p => arr(p, 8).map(x => str(x, 200))).filter(p => p.length); return v.snap ? { snap: { cols: arr(n.cols, 60).map(c => ({ id: str(obj(c).id, 80), name: str(obj(c).name, 80) })), dets: ids(n.dets), num: ids(n.num) }, got, hint: str(v.hint, 80) } : null; };
+  const two = (v, f) => arr(v, 200).filter(Array.isArray).map(x => [f(x[0]), str(x[1], 120)]), normPlan = p => p && typeof p === 'object' ? { names: arr(p.names, 60).map(x => str(x, 80)), cols: arr(p.cols, 41).map(c => ({ name: str(obj(c).name, 40), ids: ids(obj(c).ids).filter(Boolean) })), det: two(p.det, x => str(x, 80)), best: two(p.best, x => str(x, 80)).slice(0, 4), dup: two(p.dup, ids), odd: arr(p.odd, 50).filter(Number.isInteger) } : null;
+  S.normAi = v => { v = obj(v); const n = obj(v.snap), got = {}; for (const [k, a] of Object.entries(obj(v.got)).slice(0, 200)) if (/^(name|intro|(color|say|detail)\.\d{1,3})$/.test(k)) got[k] = arr(a, 10).map(p => arr(p, 8).map(x => str(x, 200))).filter(p => p.length); return v.snap ? { snap: { cols: arr(n.cols, 60).map(c => ({ id: str(obj(c).id, 80), name: str(obj(c).name, 80) })), dets: ids(n.dets), num: ids(n.num) }, got, hint: str(v.hint, 80), plan: normPlan(v.plan) } : null; };
   S.ai = async id => S.normAi(await tx(['meta'], 'readonly', o => o.meta.get('ai:' + id)));
   S.setAi = (id, v) => tx(['meta'], 'readwrite', o => o.meta.put('ai:' + id, S.normAi(JSON.parse(JSON.stringify(v)))));
   S.MAXPRE = 40;

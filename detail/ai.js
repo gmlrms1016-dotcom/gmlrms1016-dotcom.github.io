@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  const AI = {}, txt = s => (s || '').trim(), WHAT = { all: '한꺼번에', name: '상품 이름', color: '컬러 이름', intro: '소개 글', say: '컬러별 설명', detail: '디테일' };
+  const AI = {}, txt = s => (s || '').trim(), WHAT = { all: '한꺼번에', name: '상품 이름', color: '컬러 이름', intro: '소개 글', say: '컬러별 설명', detail: '디테일', photo: '사진 순서와 대표' };
   AI.WHAT = WHAT; AI.N = 5;
   // 처음 말투: 누구나 쓸 수 있는 말만
   AI.FEEL = '담백하고 자연스럽게, 과장 없이';
@@ -25,6 +25,8 @@
   };
   // 문구를 물을 때 보일 사진: 컬러마다 골고루 4장 + 디테일
   AI.shots = doc => { const s = AI.scope(doc), out = []; for (const c of s.cols.length ? s.cols : [{ ids: [...s.num.keys()] }]) { const n = c.ids.length, m = Math.min(4, n); for (let i = 0; i < m; i++) out.push(c.ids[Math.round(i * (n - 1) / Math.max(1, m - 1))]); } for (const x of s.dets) if (x.photo) out.push(x.photo); return [...new Set(out)].map(id => ({ id, n: s.num.get(id) })).sort((a, b) => a.n - b.n); };
+
+  AI.everyShot = doc => [...AI.scope(doc).num].map(([id, n]) => ({ id, n }));
 
   const HOW = {
     name: () => ['[상품 이름]', '1) 영문 상품 이름 | 영문 이름을 한글로 읽은 것 | 한글 판매용 이름', '(보기) 1) Drawing Floral Maxi Skirt | 드로잉 플로럴 맥시 스커트 | 잔꽃 드로잉 롱 스커트'],
@@ -58,6 +60,39 @@
   AI.ask = (doc, what, snap, v, hint) => {
     const s = AI.scope(doc), list = seats(what, snap), kinds = [...new Set(list.map(x => x[0]))], shots = AI.shots(doc);
     return ['여성의류 쇼핑몰 상세페이지에 넣을 문구를 추천해 주세요.', shots.length ? '함께 올린 그림은 상품 사진 모음이에요. 사진마다 왼쪽 위에 번호가 있어요.' : '', '', '■ 상품 정보', ...(txt(hint) ? [`- 파는 옷: ${txt(hint)}`] : []), ...facts(doc, s, new Set(shots.map(x => x.n))), '', '■ 말투', ...voice(v), '', '■ 꼭 지킬 것', '- 사진에 여러 옷이 같이 보여도 파는 옷 한 가지를 중심으로 쓰고, 나머지는 같이 입은 옷으로만 다루기', '- 사진에 보이는 것과 위에 적은 정보만 쓰기', '- 사진만으로 알 수 없는 혼용률 · 신축성 · 기능 · 실제 치수는 쓰지 않기 (위에 적혀 있으면 그대로만)', '- 과장된 말, 억지로 감성적인 말, 같은 표현 되풀이 줄이기', '- 다른 브랜드나 쇼핑몰의 문구를 베끼지 않기', ...kinds.map(k => '- ' + RULE[k]), '', '■ 답의 모양', ...shape(list)].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n').trim();
+  };
+  // 사진 나누기 · 순서 · 디테일 · 대표 · 비슷한 것
+  AI.askPhoto = (doc, v, hint) => {
+    const s = AI.scope(doc), all = [...s.num.values()], det = s.dets.filter(x => x.photo).map(x => s.num.get(x.photo)), flow = all.filter(n => !det.includes(n));
+    return ['여성의류 쇼핑몰 상세페이지에 넣을 사진을 골라서 순서를 정해 주세요.', `함께 올린 그림은 상품 사진 모음이에요. 사진마다 왼쪽 위에 번호가 있고, 1번부터 ${all.length}번까지 모두 ${all.length}장이에요.`, '', '■ 상품 정보', ...(txt(hint) ? [`- 파는 옷: ${txt(hint)}`] : []), ...[doc.name.map(txt).filter(Boolean).join(' '), txt(doc.ko)].filter(Boolean).map(x => `- 상품 이름: ${x}`), ...s.cols.map((c, i) => `- 컬러 ${i + 1}: ${c.name || '이름 없음'} (지금 놓인 사진 ${c.ids.map(id => s.num.get(id)).filter(Boolean).join(', ') || '없음'})`), ...(det.length ? [`- 이미 디테일 칸에 있는 사진: ${det.join(', ')}번 (그대로 둘 거라 나누기에서 빼 주세요)`] : []), '',
+      '■ 부탁', '- 파는 옷의 컬러별로 사진을 나눠 주세요. 위에 컬러 이름이 있으면 그 번호를 그대로 써 주세요. 지금 놓인 것이 틀렸으면 옮겨 주세요.', '- 컬러마다 파는 옷이 가장 잘 보이는 사진을 앞에 두고, 전신과 가까이 찍은 사진을 섞고, 비슷한 자세나 구도가 이어지지 않게 해 주세요. 같은 컬러라도 코디가 다르면 코디끼리 모아 주세요. 파는 옷이 안 보이는 사진은 같은 코디의 컬러 뒤쪽에 넣어 주세요.', '- 옷의 한 부분을 가까이 찍은 사진은 디테일로 보내 주세요. 없으면 비워 두세요.', '- 대표 사진은 2~4장을 순위대로, 까닭을 한 줄로 적어 주세요. 파는 옷의 디자인과 핏이 잘 보이고, 가려지지 않고, 밝고 또렷하고, 작게 봐도 알아볼 수 있고, 서로 비슷하지 않은 사진으로요.', '- 비슷하거나 겹치는 사진은 따로 알려 주세요. 빼지는 말고 나누기에도 넣어 주세요.', `- 나누기와 디테일을 합쳐서 ${flow.length ? '남은 사진을' : '사진을'} 한 번씩만, 빠짐없이 써 주세요.`, '',
+      '■ 답의 모양', '답은 아래 모양 그대로, 코드 블록 하나에 담아 주세요. 대괄호 제목은 바꾸지 말고, 칸은 | 로 나눠 주세요. 번호는 놓을 순서대로 적어 주세요. 아래 번호는 모양을 보여 주는 보기예요.', '', '[컬러 나누기]', '컬러 1 | 영문 컬러 이름 | 3, 1, 2', '컬러 2 | 영문 컬러 이름 | 5, 4', '', '[디테일 사진]', '6 | 무엇이 보이는지 한 줄', '', '[대표 사진]', '1위 | 3 | 까닭 한 줄', '2위 | 5 | 까닭 한 줄', '', '[비슷한 사진]', '1, 2 | 무엇이 비슷한지 한 줄'].join('\n');
+  };
+  const nums = s => { const o = []; s = s.replace(/(\d+)\s*번?\s*[~〜–-]\s*(\d+)/g, (m, a, b) => +b > +a && b - a < 200 ? Array.from({ length: b - a + 1 }, (_, i) => +a + i).join(',') : a + ',' + b); for (const m of s.matchAll(/\d+/g)) o.push(+m[0]); return o; }, onlyNums = s => /\d/.test(s) && !/[A-Za-z가-힣]/.test(s.replace(/사진|번|장|과|와|및|그리고/g, ''));
+  // → { cols:[{name, ids}], det:[[id, 글]], best:[[id, 글]], dup:[[ids, 글]], odd:[없는 번호] } · 사진 하나는 나누기 · 디테일을 통틀어 처음 나온 자리에만
+  AI.readPhoto = (text, snap) => {
+    text = String(text || '').slice(0, 60000); const own = /■ 답의 모양[\s\S]*무엇이 비슷한지 한 줄/.exec(text), asked = !!own; if (own) text = text.slice(own.index + own[0].length); let at = null, last = null; const P = { cols: [], det: [], best: [], dup: [], odd: [] }, used = new Set(), idOf = n => snap.num[n - 1] || (P.odd.includes(n) || P.odd.push(n), null), take = a => a.map(idOf).filter(id => id && !used.has(id) && used.add(id));
+    for (const l0 of text.split(/\r\n?|\n/)) {
+      const l = strip(l0); if (!l || /^(~~~|```)/.test(l0.trim()) || /^[-=_|:\s]+$/.test(l)) continue; const h = l.replace(/^[#>*\-•■▶\s]+/, '').replace(/[[\]【】:：]/g, '').trim();
+      if (!/[|｜]/.test(l) && h.length < 24) { const k = /^(컬러|색상?)(별)?\s*(사진\s*)?(나누기|분류|순서)/.test(h) ? 'cols' : /^디테일/.test(h) && !/\d/.test(h) ? 'det' : /^대표/.test(h) ? 'best' : /^(비슷|겹치|중복)/.test(h) ? 'dup' : null; if (k) { at = k; last = null; continue; } if (/^\s*(#|\[|【)/.test(l)) { at = null; continue; } } if (!at) continue;
+      const parts = l.replace(/^[-•]\s*/, '').split(/\s*[|｜]\s*/).map(bare).filter(Boolean); if (!parts.length) continue;
+      if (at === 'cols') { const m = /^(?:컬러|색상?|color)\s*(\d+)\s*[:：]?\s*(.*)$/i.exec(parts[0]), rest = m ? [m[2], ...parts.slice(1)].filter(Boolean) : parts; let list = rest.filter(onlyNums), name = rest.find(x => !onlyNums(x)) || ''; if (!list.length && name) { const q = /^(.*?)[\s:：(]+((?:사진\s*)?\d[\d\s,번~–-]*)\)?$/.exec(name); if (q) { name = q[1].trim(); list = [q[2]]; } } if (!m && !(last && list.length && !name)) continue; if (m) { const i = +m[1] - 1; if (i < 0 || i > 40) continue; last = P.cols[i] = P.cols[i] || { name: '', ids: [] }; if (name && !/^(영문 컬러 이름|이름 없음)$/.test(name)) last.name = name.slice(0, 40); } last.ids.push(...take(list.flatMap(nums))); }
+      else if (at === 'dup') { const a = parts.filter(onlyNums).flatMap(nums).map(idOf).filter(Boolean), w = parts.find(x => !onlyNums(x)) || ''; if (a.length > 1) P.dup.push([[...new Set(a)], w.slice(0, 120)]); }
+      else { const p = at === 'best' ? parts.filter((x, i) => i || !/^\d+\s*(위|순위|등|\)|\.)?$/.test(x) || parts.length < 3 && !/위|등/.test(x)) : parts; const k = p.findIndex(onlyNums), a = k >= 0 ? nums(p[k]) : nums((/(\d+)\s*번/.exec(l) || ['', ''])[1]), w = p.filter((x, i) => i !== k && !onlyNums(x)).join(' ').slice(0, 120); if (at === 'det') for (const id of take(a)) P.det.push([id, w]); else { const id = a.length && idOf(a[0]); if (id && P.best.length < 4 && !P.best.some(b => b[0] === id)) P.best.push([id, w]); } }
+    }
+    P.cols = Array.from(P.cols, c => c || { name: '', ids: [] }); P.names = snap.cols.map(c => c.name); P.asked = asked; P.some = P.cols.some(c => c.ids.length) || P.det.length > 0 || P.best.length > 0; return P;
+  };
+  // 상품에 놓기: 사진은 하나도 안 없어지고 두 번 안 들어감 (추천에 없던 것은 있던 컬러의 끝에, 이미 디테일에 있던 것은 그대로)
+  AI.arrange = (doc, plan, oneDetail) => {
+    const d = JSON.parse(JSON.stringify(doc)), inDet = new Set(d.detail.map(x => x.photo).filter(Boolean)), flowIds = d.flow.flatMap(f => f.t === 'photos' ? f.ids : []), can = new Set(flowIds.filter(id => !inDet.has(id))), done = new Set(), take = a => a.filter(id => can.has(id) && !done.has(id) && done.add(id));
+    const segs = []; let cur = null; for (const f of d.flow) { if (f.t === 'color' || !cur) segs.push(cur = []); cur.push(f); } const named = segs.filter(s => s[0].t === 'color'), want = plan.cols.map(c => take(c.ids)), det = d.off.detail ? [] : plan.det.filter(([id]) => take([id]).length), left = flowIds.filter(id => !done.has(id));
+    const rest = new Map(segs.map(s => [s, s.flatMap(f => f.t === 'photos' ? f.ids.filter(id => !done.has(id)) : [])]));
+    // 물어본 때 있던 컬러는 이름(없으면 차례)으로, 새 컬러는 그 뒤에 차례로 → 두 번 적용해도 같음
+    const names = plan.names || [], low = x => (x || '').trim().toLowerCase(); let extra = names.length; const seat = want.map((ids, i) => { if (i < names.length) { const k = low(names[i]) ? named.findIndex(s => low(s[0].name) === low(names[i])) : -1; return k >= 0 ? k : i; } return ids.length ? extra++ : -1; });
+    want.forEach((ids, n) => { const i = seat[n]; if (i < 0) return; let s = named[i]; if (!s) { if (!ids.length) return; s = [{ t: 'color', name: '', hex: '' }, { t: 'photos', ids: [] }, { t: 'text', paras: [] }]; segs.push(s); named[i] = s; rest.set(s, []); } if (!(s[0].name || '').trim() && plan.cols[n].name) s[0].name = plan.cols[n].name.toUpperCase(); s.ids = [...(s.ids || []), ...ids]; });
+    for (const s of segs) { const ids = [...(s.ids || []), ...rest.get(s)]; delete s.ids; let first = s.find(f => f.t === 'photos'); if (!first) { if (!ids.length) continue; first = { t: 'photos', ids: [] }; s.splice(s[0].t === 'color' ? 1 : 0, 0, first); } const many = s.filter(f => f.t === 'photos' && f !== first && f.ids.length); for (const f of many) s.splice(s.indexOf(f), 1); first.ids = ids; }
+    d.flow = segs.flat(); for (const [id] of det) { const o = d.detail.find(x => !x.photo); if (o) o.photo = id; else d.detail.push(oneDetail(id)); }
+    const live = new Set([...flowIds, ...inDet]), best = plan.best.map(b => b[0]).filter(id => live.has(id)); if (best.length) d.best = best.slice(0, 4); return { flow: d.flow, detail: d.detail, best: d.best, left, stay: [...inDet] };
   };
   AI.again = (k, had) => { const [a, i] = k.split('.'); return [`방금 추천해 준 것 가운데 「${AI.label(k)}」만 새로 다섯 개 추천해 주세요. 앞에서 지킨 것은 그대로 지키고, 앞에 나온 것과 겹치지 않게요.`, ...(had && had.length ? ['', '이미 나온 것:', ...had.map(x => '- ' + x[0])] : []), '', ...shape([[a, +i || 0]])].join('\n').trim(); };
 
