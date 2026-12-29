@@ -187,11 +187,12 @@ ${dead.length ? `<details class="dead"><summary>지운 상품 ${dead.length}개<
     PV.mount(); setTab(A.tab); render();
   }
   function render() { // 지금 단계만 다시 그림. 초점은 data-k 로 되찾음
-    if (!A.doc) return; const a = document.activeElement, k = a && main.contains(a) && a.dataset.k, sel = k && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null; ensure(); heads();
+    if (!A.doc) return; const a = document.activeElement, k = a && main.contains(a) && a.dataset.k, sel = k && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null, far = k && !inView(a); ensure(); heads();   // far = 아이폰은 막대 · 단추를 만져도 초점이 안 옮겨 가서, 전에 누른 것이 화면 밖에 남아 있음 → 거기로 끌려가지 않게
     main.innerHTML = `<div class="wrap step s${A.step}"><h2 class="st-h">${STEPS[A.step]}</h2>${VIEW[A.step]()}${A.step !== 7 ? `<div class="next">${A.step > 1 ? `<button type="button" class="btn" data-do="step" data-n="${ORDER[noOf(A.step) - 2]}">${ic('left')}이전</button>` : ''}<button type="button" class="btn main" data-do="step" data-n="${ORDER[noOf(A.step)]}" data-k="next">다음: ${STEPS[ORDER[noOf(A.step)]]}${ic('right')}</button></div>` : ''}</div>`;
-    hydrate(main); Mini.put(); if (A.step === 7) A.busy ? showBusy() : showMade(true); if (k) { const el = focusKey(k); if (el && sel && el.setSelectionRange) el.setSelectionRange(...sel); }
+    hydrate(main); Mini.put(); if (A.step === 7) A.busy ? showBusy() : showMade(true); if (k) { const el = focusKey(k, far); if (el && sel && el.setSelectionRange) el.setSelectionRange(...sel); }
   }
-  function focusKey(k) { const el = $(`[data-k="${CSS.escape(k)}"]`, main) || $(`[data-k="${CSS.escape(k)}"]`); if (el) { el.focus({ preventScroll: true }); const r = el.getBoundingClientRect(); if (r.top < $('#stick').offsetHeight + 12 || r.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center' }); } return el; }
+  const inView = el => { const r = el.getBoundingClientRect(); return r.bottom > $('#stick').offsetHeight && r.top < innerHeight; };
+  function focusKey(k, still) { const el = $(`[data-k="${CSS.escape(k)}"]`, main) || $(`[data-k="${CSS.escape(k)}"]`); if (el) { el.focus({ preventScroll: true }); if (still) return el; const r = el.getBoundingClientRect(); if (r.top < $('#stick').offsetHeight + 12 || r.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center' }); } return el; }
   function go(n, key) {
     n = ORDER.includes(+n) ? +n : 1; const moved = n !== A.step; A.step = n; try { sessionStorage.setItem('detail.at', JSON.stringify([A.doc.id, n])); } catch (e) { } document.body.className = 'is-edit step-' + n;
     if (moved) { hush(); if (n === 4) fillColors(); A.cur = null; render(); scrollTo(0, 0); $('#steps .on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); PV.soon(); }
